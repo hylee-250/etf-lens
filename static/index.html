@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ETF 보유종목</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">개인 학습용</p>
+      <h1>ETF 보유종목</h1>
+    </div>
+    <label class="field">
+      <span>ETF</span>
+      <select id="etf-select" aria-label="ETF 선택"></select>
+    </label>
+  </header>
+
+  <main>
+    <section class="summary" id="summary" hidden>
+      <div>
+        <span class="label">ETF</span>
+        <strong id="summary-name">-</strong>
+      </div>
+      <div>
+        <span class="label">기준일</span>
+        <strong id="summary-asof">-</strong>
+      </div>
+      <div>
+        <span class="label">종목 수</span>
+        <strong id="summary-count">-</strong>
+      </div>
+      <div>
+        <span class="label">비중 합계</span>
+        <strong id="summary-weight">-</strong>
+      </div>
+      <div>
+        <span class="label">출처</span>
+        <strong id="summary-source">-</strong>
+      </div>
+    </section>
+
+    <p id="status" class="status">ETF를 고르면 보유종목을 불러옵니다.</p>
+    <p id="error" class="error" hidden></p>
+
+    <div class="table-wrap" id="table-wrap" hidden>
+      <table>
+        <thead>
+          <tr>
+            <th>종목명</th>
+            <th>티커</th>
+            <th class="num">비중</th>
+            <th>섹터</th>
+          </tr>
+        </thead>
+        <tbody id="holdings-body"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <footer>
+    개인 학습용, 투자 조언 아님 · 데이터 출처: 운용사 공시
+  </footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>
