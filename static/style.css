@@ -43,6 +43,12 @@ h1 {
   letter-spacing: -0.03em;
 }
 
+.controls {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -52,7 +58,7 @@ h1 {
 }
 
 select {
-  min-width: 240px;
+  min-width: 160px;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -61,9 +67,11 @@ select {
   font-size: 15px;
 }
 
+#etf-select { min-width: 240px; }
+
 .summary {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin: 8px 0 16px;
 }
@@ -82,11 +90,15 @@ select {
   margin-bottom: 4px;
 }
 
-.status, .error {
+.status, .error, .warning {
   margin: 12px 0;
 }
 
 .error { color: var(--danger); }
+.warning { color: #7a4b12; }
+
+.up { color: #1b7a3a; }
+.down { color: #b42318; }
 
 .table-wrap {
   overflow-x: auto;
@@ -98,7 +110,7 @@ select {
 table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 640px;
+  min-width: 720px;
 }
 
 th, td {
@@ -127,7 +139,8 @@ footer {
 
 @media (max-width: 760px) {
   .topbar { flex-direction: column; align-items: stretch; }
-  select { min-width: 0; width: 100%; }
+  .controls { flex-direction: column; align-items: stretch; }
+  select, #etf-select { min-width: 0; width: 100%; }
   .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   h1 { font-size: 24px; }
 }

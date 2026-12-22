@@ -12,10 +12,23 @@
       <p class="eyebrow">개인 학습용</p>
       <h1>ETF 보유종목</h1>
     </div>
-    <label class="field">
-      <span>ETF</span>
-      <select id="etf-select" aria-label="ETF 선택"></select>
-    </label>
+    <div class="controls">
+      <label class="field">
+        <span>ETF</span>
+        <select id="etf-select" aria-label="ETF 선택"></select>
+      </label>
+      <label class="field">
+        <span>기간</span>
+        <select id="period-select" aria-label="기간 선택">
+          <option value="1D">1D</option>
+          <option value="1W">1W</option>
+          <option value="1M" selected>1M</option>
+          <option value="3M">3M</option>
+          <option value="YTD">YTD</option>
+          <option value="1Y">1Y</option>
+        </select>
+      </label>
+    </div>
   </header>
 
   <main>
@@ -25,8 +38,12 @@
         <strong id="summary-name">-</strong>
       </div>
       <div>
-        <span class="label">기준일</span>
+        <span class="label">보유 기준일</span>
         <strong id="summary-asof">-</strong>
+      </div>
+      <div>
+        <span class="label">가격 기준일</span>
+        <strong id="summary-price-asof">-</strong>
       </div>
       <div>
         <span class="label">종목 수</span>
@@ -42,8 +59,9 @@
       </div>
     </section>
 
-    <p id="status" class="status">ETF를 고르면 보유종목을 불러옵니다.</p>
+    <p id="status" class="status">ETF를 고르면 보유종목과 기간 수익률을 불러옵니다.</p>
     <p id="error" class="error" hidden></p>
+    <p id="warning" class="warning" hidden></p>
 
     <div class="table-wrap" id="table-wrap" hidden>
       <table>
@@ -53,6 +71,7 @@
             <th>티커</th>
             <th class="num">비중</th>
             <th>섹터</th>
+            <th class="num">수익률</th>
           </tr>
         </thead>
         <tbody id="holdings-body"></tbody>
@@ -61,7 +80,7 @@
   </main>
 
   <footer>
-    개인 학습용, 투자 조언 아님 · 데이터 출처: 운용사 공시
+    개인 학습용, 투자 조언 아님 · 데이터 출처: 운용사 공시, Yahoo Finance
   </footer>
   <script src="/static/app.js"></script>
 </body>
