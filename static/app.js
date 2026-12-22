@@ -125,7 +125,10 @@ function renderPerformance(data) {
   renderBars(summary);
   resetSummary();
 
-  const source = data.source === "manual" ? "수동 파일" : "운용사 공시";
+  const source =
+    data.source === "proxy"
+      ? `비중은 같은 지수를 따르는 ${data.proxy_ticker} 보유종목으로 대신한 값`
+      : data.source === "manual" ? "수동 파일" : "운용사 공시";
   $("meta").textContent =
     `${data.name} · ${data.count}종목 · 비중 합계 ${data.weight_sum_pct.toFixed(2)}% · ${source} · 열 제목을 누르면 정렬합니다.`;
 

@@ -113,6 +113,7 @@ def build_performance(ticker: str, period: str) -> dict:
         "as_of": holdings.get("as_of"),
         "price_as_of": price_as_of,
         "source": holdings.get("source"),
+        "proxy_ticker": holdings.get("proxy_ticker"),
         "from_cache": holdings.get("from_cache"),
         "from_price_cache": from_price_cache,
         "count": len(rows),

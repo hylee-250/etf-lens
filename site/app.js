@@ -129,6 +129,9 @@ function render(data) {
   $("card-date").textContent = data.price_as_of || "-";
   const generated = meta.generated_at_kst.slice(0, 16).replace("T", " ");
   $("generated").textContent = `생성 ${generated} KST · 보유종목 기준일 ${data.as_of || "-"}`;
+  const proxyNote = $("proxy");
+  proxyNote.hidden = data.source !== "proxy";
+  proxyNote.textContent = `이 ETF의 종목 비중은 같은 S&P500 지수를 따르는 ${data.proxy_ticker} 보유종목으로 대신한 값입니다. 수익률은 ${data.name}의 가격입니다.`;
   $("assumption").textContent =
     "기간 시작 비중은 현재 보유종목 비중과 수익률로 추정한 값이며, 리밸런싱은 반영하지 않습니다." +
     (data.currency === "KRW" ? " 원화 ETF의 차이에는 환율과 한·미 거래 시차가 포함됩니다." : "");

@@ -49,6 +49,8 @@ ETF_REGISTRY = {
         "price_ticker": "360750.KS",
         "currency": "KRW",
         "ksd_fund": "KR7360750004",
+        # 운용사 파일을 못 받으면 같은 지수(S&P 500)를 따르는 SPY의 비중으로 대신한다.
+        "proxy": "SPY",
         "sector_name": "S&P 500·미국 증시",
         "sector_query": 'S&P 500 OR "US stock market"',
     },
@@ -307,18 +309,30 @@ def _load_with_manual_fallback(ticker: str, loader) -> tuple[list[dict], str | N
         rows, as_of = load_manual_holdings(ticker)
         return rows, as_of, "manual"
     except HoldingsError as manual_error:
-        raise HoldingsError(f"{auto_error} / {manual_error}") from manual_error
+        proxy = ETF_REGISTRY[ticker].get("proxy")
+        if not proxy:
+            raise HoldingsError(f"{auto_error} / {manual_error}") from manual_error
+    try:
+        rows, as_of = load_ssga(proxy)
+        return rows, as_of, "proxy"
+    except HoldingsError as proxy_error:
+        raise HoldingsError(f"{auto_error} / {proxy_error}") from proxy_error
 
 
 def load_xlk() -> tuple[list[dict], str | None]:
-    """State Street XLK 일일 보유종목 엑셀을 받아 파싱한다."""
+    """XLK 보유종목을 받는다."""
+    return load_ssga("XLK")
+
+
+def load_ssga(symbol: str) -> tuple[list[dict], str | None]:
+    """State Street ETF의 일일 보유종목 엑셀을 받아 파싱한다."""
     url = (
         "https://www.ssga.com/library-content/products/fund-data/etfs/us/"
-        "holdings-daily-us-en-xlk.xlsx"
+        f"holdings-daily-us-en-{symbol.lower()}.xlsx"
     )
     response = _download(url)
     if not response.content.startswith(b"PK"):
-        raise HoldingsError("XLK 보유종목 응답이 엑셀 파일이 아닙니다.")
+        raise HoldingsError(f"{symbol} 보유종목 응답이 엑셀 파일이 아닙니다.")
     raw = pd.read_excel(io.BytesIO(response.content), header=None)
     as_of = None
     header_idx = None
@@ -332,7 +346,7 @@ def load_xlk() -> tuple[list[dict], str | None]:
             header_idx = idx
             break
     if header_idx is None:
-        raise HoldingsError("XLK 엑셀에서 보유종목 헤더를 찾지 못했습니다.")
+        raise HoldingsError(f"{symbol} 엑셀에서 보유종목 헤더를 찾지 못했습니다.")
     frame = pd.read_excel(io.BytesIO(response.content), header=header_idx)
     rows = []
     for _, item in frame.iterrows():
@@ -354,7 +368,7 @@ def load_xlk() -> tuple[list[dict], str | None]:
             }
         )
     if len(rows) < 10:
-        raise HoldingsError("XLK 보유종목 행이 너무 적습니다. 파일 형식을 확인하세요.")
+        raise HoldingsError(f"{symbol} 보유종목 행이 너무 적습니다. 파일 형식을 확인하세요.")
     return rows, as_of
 
 
@@ -647,6 +661,7 @@ def get_holdings(ticker: str) -> dict:
         "name": etf["name"],
         "as_of": as_of,
         "source": source,
+        "proxy_ticker": etf.get("proxy") if source == "proxy" else None,
         "from_cache": False,
         "count": len(holdings),
         "weight_sum": weight_sum,
