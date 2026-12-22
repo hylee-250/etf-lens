@@ -68,3 +68,25 @@ data/holdings/360750.xlsx
 | POST | `/api/summary` `{"ticker": "XLK", "period": "1M"}` | 최근 호재·악재 |
 
 오류는 `{"error": "메시지"}` 형식입니다. 가격 요청이 실패해도 보유종목 표는 반환하고, 수익률은 비워 둡니다.
+
+## 휴대폰에서 보기 (M1: 데이터 파일 만들기)
+
+```bash
+python3 scripts/build_static.py
+```
+
+`site/data/`에 다음 파일을 만듭니다(git에는 넣지 않습니다).
+
+| 파일 | 내용 |
+| --- | --- |
+| `meta.json` | 생성 시각(KST), 데이터 기준일, ETF 목록, 기간 목록, 비교 쌍, 실패 목록 |
+| `{티커}_{기간}.json` | `/api/performance` 응답과 같은 내용 |
+| `compare_{A}_{B}_{기간}.json` | `/api/compare` 응답과 같은 내용 (XLK–QQQM) |
+
+가격과 보유종목은 실패하면 최대 3번 시도합니다. 일부 ETF만 실패하면 `meta.json`의 `failures`에 적고 나머지를 만듭니다. 가격을 한 ETF도 받지 못하면 기존 파일을 그대로 두고 종료 코드 1로 끝납니다.
+
+**확인:** 로컬 서버를 켠 상태에서 `site/data/XLK_1M.json`의 `summary` 값이 `http://127.0.0.1:8765/api/performance/XLK?period=1M`과 같은지 봅니다.
+
+TIGER 수동 파일(`data/holdings/360750.xlsx`)은 git에 없으므로, 다른 컴퓨터에서 미래에셋 다운로드가 막히면 TIGER는 실패 목록에 들어갑니다.
+
+휴대폰용 화면(M2), 요약 미리 만들기(M3), 매일 자동 갱신(M4)은 아직 없습니다.
