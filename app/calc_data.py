@@ -1,19 +1,24 @@
-"""종목별 GICS 섹터와 원/달러 환율. 적립 계산기에서 쓴다."""
+"""적립 계산기에서 쓰는 종목별 GICS 섹터, ETF 최근 종가, 원/달러 환율."""
 
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
+import pandas as pd
 import yfinance as yf
 
 from app.cache import DATA_DIR, today_seoul
-from app.holdings import OTHER_TICKER, get_holdings, load_ssga, normalize_ticker
+from app.holdings import ETF_REGISTRY, OTHER_TICKER, get_holdings, load_ssga, normalize_ticker
 
 SECTOR_CACHE = DATA_DIR / "cache" / "sectors.json"
 FX_CACHE = DATA_DIR / "cache" / "fx.json"
 SECTOR_CACHE_DAYS = 7
 UNKNOWN = "미분류"
+PRICE_CACHE = DATA_DIR / "cache" / "etf_prices.json"
+PRICE_CACHE_SECONDS = 3600
+# 통화별로 그날 종가가 확정됐다고 보는 현지 시각.
+CLOSE_TIMES = {"KRW": time(16, 0), "USD": time(16, 30)}
 
 # State Street의 업종별 ETF는 S&P 500을 GICS 섹터대로 나눈 것이다.
 SECTOR_ETFS = {
@@ -122,3 +127,34 @@ def usd_krw() -> dict:
         raise FxError("환율을 불러오지 못했습니다. 환율을 직접 입력해 주세요.") from exc
     _write_cache(FX_CACHE, {"cached_on": today_seoul(), "fx": fx})
     return fx
+
+
+def _last_close(closes: pd.Series, currency: str) -> pd.Series:
+    """장중이라 아직 확정되지 않은 오늘 값을 뺀다."""
+    now = datetime.now(closes.index.tz)
+    if closes.index[-1].date() == now.date() and now.time() < CLOSE_TIMES[currency]:
+        closes = closes.iloc[:-1]
+    return closes
+
+
+def etf_prices() -> dict:
+    """등록된 ETF의 최근 종가를 반환한다. 받지 못한 ETF는 넣지 않는다."""
+    cache = _read_cache(PRICE_CACHE)
+    now = datetime.now().timestamp()
+    if now - cache.get("fetched_at", 0) < PRICE_CACHE_SECONDS:
+        return cache["prices"]
+    prices = {}
+    for key, etf in ETF_REGISTRY.items():
+        try:
+            history = yf.Ticker(etf["price_ticker"]).history(period="10d", auto_adjust=False)
+            closes = _last_close(history["Close"].dropna(), etf["currency"])
+            prices[key] = {
+                "price": round(float(closes.iloc[-1]), 2),
+                "currency": etf["currency"],
+                "date": closes.index[-1].date().isoformat(),
+            }
+        except Exception:
+            continue
+    if len(prices) == len(ETF_REGISTRY):
+        _write_cache(PRICE_CACHE, {"fetched_at": now, "prices": prices})
+    return prices

@@ -16,19 +16,41 @@
   </header>
 
   <main>
-    <p class="muted">입력한 금액은 이 브라우저에만 저장되고 어디로도 보내지 않습니다.</p>
+    <p class="muted">입력한 금액과 수량은 이 브라우저에만 저장되고 어디로도 보내지 않습니다.</p>
 
     <section class="panel inputs">
-      <h2>현재 평가금액</h2>
-      <label>TIGER 미국S&amp;P500 (원)
-        <input id="v-360750" inputmode="decimal" autocomplete="off" placeholder="0" />
-      </label>
-      <label>XLK (달러)
-        <input id="v-XLK" inputmode="decimal" autocomplete="off" placeholder="0" />
-      </label>
-      <label>QQQM (달러)
-        <input id="v-QQQM" inputmode="decimal" autocomplete="off" placeholder="0" />
-      </label>
+      <h2>내 보유분</h2>
+      <div class="view-toggle modes">
+        <button type="button" id="mode-amount">평가금액으로 입력</button>
+        <button type="button" id="mode-quantity">수량으로 입력</button>
+      </div>
+      <div class="field">
+        <label data-mode="amount">TIGER 미국S&amp;P500 평가금액 (원)
+          <input id="v-360750" inputmode="decimal" autocomplete="off" placeholder="0" />
+        </label>
+        <label data-mode="quantity" hidden>TIGER 미국S&amp;P500 보유 수량 (주)
+          <input id="q-360750" inputmode="decimal" autocomplete="off" placeholder="0" />
+        </label>
+        <p class="muted price" id="price-360750"></p>
+      </div>
+      <div class="field">
+        <label data-mode="amount">XLK 평가금액 (달러)
+          <input id="v-XLK" inputmode="decimal" autocomplete="off" placeholder="0" />
+        </label>
+        <label data-mode="quantity" hidden>XLK 보유 수량 (주)
+          <input id="q-XLK" inputmode="decimal" autocomplete="off" placeholder="0" />
+        </label>
+        <p class="muted price" id="price-XLK"></p>
+      </div>
+      <div class="field">
+        <label data-mode="amount">QQQM 평가금액 (달러)
+          <input id="v-QQQM" inputmode="decimal" autocomplete="off" placeholder="0" />
+        </label>
+        <label data-mode="quantity" hidden>QQQM 보유 수량 (주)
+          <input id="q-QQQM" inputmode="decimal" autocomplete="off" placeholder="0" />
+        </label>
+        <p class="muted price" id="price-QQQM"></p>
+      </div>
       <label>원/달러 환율 (원)
         <input id="fx" inputmode="decimal" autocomplete="off" />
       </label>

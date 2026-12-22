@@ -1,4 +1,6 @@
-.inputs label { display: block; margin-bottom: 10px; }
+.inputs label { display: block; }
+.inputs .field { margin-bottom: 10px; }
+.inputs .price { margin: 4px 0 0; text-align: right; }
 
 input {
   display: block;

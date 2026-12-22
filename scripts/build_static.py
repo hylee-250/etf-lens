@@ -20,8 +20,8 @@ sys.path.insert(0, str(ROOT))
 import app.summarize  # noqa: E402
 from app.attribution import build_comparison, build_performance  # noqa: E402
 from app.holdings import get_holdings, list_etfs  # noqa: E402
+from app.calc_data import etf_prices, holdings_with_sectors, usd_krw  # noqa: E402
 from app.prices import PERIODS, price_cache_paths  # noqa: E402
-from app.sectors import holdings_with_sectors, usd_krw  # noqa: E402
 
 OUTPUT_DIR = ROOT / "site" / "data"
 CONFIG_PATH = ROOT / "build_config.json"
@@ -120,7 +120,7 @@ def build_summaries(folder: Path, available: set[str]) -> list[dict]:
 
 
 def build_calculator_data(folder: Path, available: set[str]) -> list[dict]:
-    """적립 계산기가 읽는 보유종목(섹터 포함)과 환율 파일을 만든다."""
+    """적립 계산기가 읽는 보유종목(섹터 포함), ETF 종가, 환율 파일을 만든다."""
     failures = []
     for ticker in sorted(available):
         try:
@@ -128,6 +128,14 @@ def build_calculator_data(folder: Path, available: set[str]) -> list[dict]:
         except Exception as exc:
             log(f"{ticker} 계산기 데이터 실패: {exc}")
             failures.append({"ticker": ticker, "stage": "calc", "error": "계산기 데이터를 만들지 못했습니다."})
+    try:
+        prices = etf_prices()
+        write_json(folder, "prices.json", prices)
+        for ticker in sorted(available - set(prices)):
+            failures.append({"ticker": ticker, "stage": "calc", "error": "최근 종가를 불러오지 못했습니다."})
+    except Exception as exc:
+        log(f"ETF 종가 실패: {exc}")
+        failures.append({"ticker": "ETF", "stage": "calc", "error": "최근 종가를 불러오지 못했습니다."})
     try:
         write_json(folder, "fx.json", usd_krw())
     except Exception as exc:

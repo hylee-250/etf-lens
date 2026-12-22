@@ -9,10 +9,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from app.calc_data import FxError, etf_prices, holdings_with_sectors, usd_krw
 from app.attribution import build_comparison, build_performance
 from app.holdings import HoldingsError, list_etfs
 from app.prices import PriceError
-from app.sectors import FxError, holdings_with_sectors, usd_krw
 from app.summarize import SummaryError, summarize
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -90,6 +90,12 @@ def calculator_file(name: str):
 def calculator_holdings(ticker: str):
     """계산기가 읽는 보유종목 파일과 같은 내용을 반환한다."""
     return holdings_with_sectors(ticker)
+
+
+@app.get("/data/prices.json")
+def calculator_prices():
+    """ETF 최근 종가를 반환한다."""
+    return etf_prices()
 
 
 @app.get("/data/fx.json")
