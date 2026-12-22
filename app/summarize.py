@@ -98,7 +98,7 @@ def ask_claude(payload: dict) -> str:
     try:
         response = Anthropic(api_key=key, timeout=20, max_retries=1).messages.create(
             model=model,
-            max_tokens=1500,
+            max_tokens=4000,
             system=SYSTEM_PROMPT,
             messages=[{"role": "user", "content": "데이터: " + json.dumps(payload, ensure_ascii=False)}],
         )

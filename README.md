@@ -18,7 +18,7 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8765
 
 ## 4단계 확인
 
-1. `.env`에 `ANTHROPIC_API_KEY`와 `MODEL_ID`(Claude Haiku 계열 모델 ID)를 넣고 서버를 켭니다.
+1. `.env`에 `ANTHROPIC_API_KEY`와 `MODEL_ID`(`claude-haiku-5-5`)를 넣고 서버를 켭니다.
 2. ETF와 기간을 고르고 **원인 요약**을 누릅니다. 10초 안에 한 줄 요약, 상위·하위 3개 종목의 원인, 근거 헤드라인이 나와야 합니다.
 3. 다시 누르면 `data/cache/summaries/`의 저장된 결과를 씁니다.
 
