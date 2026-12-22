@@ -155,7 +155,7 @@ function render(data) {
   rows = data.holdings;
   renderList();
 
-  const notes = meta.failures.filter((f) => f.stage !== "summary").map((f) => `${f.ticker}${f.period ? ` ${f.period}` : ""}: ${f.error}`);
+  const notes = meta.failures.filter((f) => !f.stage).map((f) => `${f.ticker}${f.period ? ` ${f.period}` : ""}: ${f.error}`);
   if (data.price_error) notes.push("이 ETF의 가격을 불러오지 못했습니다.");
   $("notice").textContent = notes.join(" ");
   $("notice").hidden = !notes.length;

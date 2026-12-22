@@ -10,8 +10,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app.attribution import build_comparison, build_performance
-from app.holdings import HoldingsError, get_holdings, list_etfs
+from app.holdings import HoldingsError, list_etfs
 from app.prices import PriceError
+from app.sectors import FxError, holdings_with_sectors, usd_krw
 from app.summarize import SummaryError, summarize
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -67,8 +68,37 @@ def api_etfs():
 
 @app.get("/api/holdings/{ticker}")
 def api_holdings(ticker: str):
-    """선택한 ETF의 보유종목과 비중을 반환한다."""
-    return get_holdings(ticker)
+    """선택한 ETF의 보유종목, 비중, 섹터를 반환한다."""
+    return holdings_with_sectors(ticker)
+
+
+# 적립 계산기는 휴대폰용 정적 파일을 그대로 쓰므로 같은 상대 경로를 제공한다.
+CALC_FILES = ("calc.html", "calc.js", "calc.css", "style.css", "index.html")
+
+
+@app.get("/{name}")
+def calculator_file(name: str):
+    """계산기 화면 파일을 반환한다."""
+    if name not in CALC_FILES:
+        return JSONResponse({"error": "없는 주소입니다."}, status_code=404)
+    if name == "index.html":
+        return FileResponse(STATIC_DIR / "index.html")
+    return FileResponse(ROOT / "site" / name)
+
+
+@app.get("/data/holdings_{ticker}.json")
+def calculator_holdings(ticker: str):
+    """계산기가 읽는 보유종목 파일과 같은 내용을 반환한다."""
+    return holdings_with_sectors(ticker)
+
+
+@app.get("/data/fx.json")
+def calculator_fx():
+    """원/달러 최근 종가를 반환한다."""
+    try:
+        return usd_krw()
+    except FxError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=502)
 
 
 @app.get("/api/performance/{ticker}")

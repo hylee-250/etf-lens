@@ -21,6 +21,7 @@ import app.summarize  # noqa: E402
 from app.attribution import build_comparison, build_performance  # noqa: E402
 from app.holdings import get_holdings, list_etfs  # noqa: E402
 from app.prices import PERIODS, price_cache_paths  # noqa: E402
+from app.sectors import holdings_with_sectors, usd_krw  # noqa: E402
 
 OUTPUT_DIR = ROOT / "site" / "data"
 CONFIG_PATH = ROOT / "build_config.json"
@@ -118,6 +119,23 @@ def build_summaries(folder: Path, available: set[str]) -> list[dict]:
     return failures
 
 
+def build_calculator_data(folder: Path, available: set[str]) -> list[dict]:
+    """적립 계산기가 읽는 보유종목(섹터 포함)과 환율 파일을 만든다."""
+    failures = []
+    for ticker in sorted(available):
+        try:
+            write_json(folder, f"holdings_{ticker}.json", holdings_with_sectors(ticker))
+        except Exception as exc:
+            log(f"{ticker} 계산기 데이터 실패: {exc}")
+            failures.append({"ticker": ticker, "stage": "calc", "error": "계산기 데이터를 만들지 못했습니다."})
+    try:
+        write_json(folder, "fx.json", usd_krw())
+    except Exception as exc:
+        log(f"환율 실패: {exc}")
+        failures.append({"ticker": "KRW=X", "stage": "calc", "error": "환율을 불러오지 못했습니다."})
+    return failures
+
+
 def build(folder: Path) -> tuple[dict, int]:
     """folder에 JSON을 쓰고 meta 내용과 가격까지 성공한 ETF 수를 반환한다."""
     failures: list[dict] = []
@@ -166,6 +184,8 @@ def build(folder: Path) -> tuple[dict, int]:
 
     if priced:
         failures += build_summaries(folder, available)
+
+    failures += build_calculator_data(folder, available)
 
     meta = {
         "generated_at_kst": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds"),
