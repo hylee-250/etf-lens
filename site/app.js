@@ -88,6 +88,9 @@ function renderSummary(data) {
       return block;
     }),
   );
+  if (data.news_failed.length) {
+    $("summary").append(el("p", `일부 뉴스 출처를 가져오지 못한 항목: ${data.news_failed.join(", ")}`, "muted"));
+  }
 }
 
 function renderList() {

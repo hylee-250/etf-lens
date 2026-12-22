@@ -19,7 +19,9 @@ SPECULATIVE = re.compile(
     r"|\b(should you|is it (too late|time)|reason to buy|stock a buy|a better buy|a buy, a sell)\b"
     r"|\bis\b.+\ba buy\b"
     r"|\b(forecast|upside|fair value|(under|over)?valued|price target|buy the dip|room to run)\b"
-    r"|\b(top\b.{0,20}\bpick|stock picks?)\b",
+    r"|\b(top\b.{0,20}\bpick|stock picks?)\b"
+    # 소비자 합의금 청구 안내는 회사의 호재가 아닌데 호재로 분류되곤 한다.
+    r"|\b(last chance|claim (your )?(cash|money|payment))\b",
     re.IGNORECASE,
 )
 # "TSX-V:NOW"처럼 다른 거래소 표기가 붙은 티커는 다른 회사다.

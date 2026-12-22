@@ -27,6 +27,7 @@ CONFIG_PATH = ROOT / "build_config.json"
 COMPARE_PAIRS = [("XLK", "QQQM")]
 ATTEMPTS = 3
 RETRY_WAIT_SECONDS = 20
+NEWS_RETRY_WAIT_SECONDS = 5
 # 가격이 없는 종목의 비중이 이보다 크면 요청이 일부 막힌 것으로 보고 다시 받는다.
 MAX_MISSING_WEIGHT_PCT = 5.0
 
@@ -77,13 +78,17 @@ def load_prices_with_retry(ticker: str) -> bool:
 
 
 def reuse_news(fetch):
-    """한 번의 실행에서 같은 뉴스 검색을 반복하지 않는다. 실패한 검색은 저장하지 않는다."""
+    """같은 뉴스 검색은 반복하지 않는다. 실패하면 잠시 뒤 한 번 더 받고, 실패한 결과는 저장하지 않는다."""
     found: dict = {}
 
     def cached(*args):
         if args in found:
             return found[args]
         headlines, failed = fetch(*args)
+        if failed:
+            # Google 뉴스의 429는 잠시 뒤 풀리는 경우가 많다.
+            time.sleep(NEWS_RETRY_WAIT_SECONDS)
+            headlines, failed = fetch(*args)
         if not failed:
             found[args] = (headlines, failed)
         return headlines, failed
