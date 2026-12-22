@@ -112,4 +112,20 @@ PC 화면과 휴대폰 화면 모두 종목 목록 위의 **히트맵** 버튼�
 
 빌드 중 뉴스 요청이 실패하면 5초 뒤 한 번 더 받습니다. 그래도 실패한 항목은 화면의 요약 아래에 표시합니다.
 
-매일 자동 갱신(M4)은 아직 없습니다.
+## 휴대폰에서 보기 (M4: 매일 자동 갱신)
+
+`.github/workflows/daily-build.yml`이 매일 한국 시간 07:30에 데이터를 만들고 GitHub Pages에 올립니다.
+
+처음 한 번만 설정합니다.
+
+1. 저장소 **Settings → Pages**에서 Source를 **GitHub Actions**로 고릅니다.
+2. **Settings → Secrets and variables → Actions → New repository secret**에서 `ANTHROPIC_API_KEY`와 `MODEL_ID`(`claude-haiku-5-5`)를 등록합니다.
+3. **Actions → daily-build → Run workflow**를 누릅니다.
+4. 끝나면 `https://hylee-250.github.io/etf-lens/`를 휴대폰에서 열고, "데이터 기준일"과 "생성" 시각을 확인합니다.
+
+알아둘 점:
+
+- 공개 저장소의 Pages는 주소를 아는 누구나 볼 수 있습니다. 보유 수량이나 금액은 넣지 않습니다.
+- 예약 실행은 몇 분에서 수십 분 늦을 수 있습니다.
+- 공개 저장소에 60일 동안 활동이 없으면 GitHub가 예약 실행을 끕니다. 그때는 **Actions → daily-build → Enable workflow**로 다시 켭니다.
+- 가격을 전혀 받지 못한 날은 배포하지 않아 이전 페이지가 그대로 남습니다.
