@@ -230,21 +230,40 @@ function resetSummary() {
   $("summary-button").disabled = false;
 }
 
+const TONES = [["good", "호재"], ["bad", "악재"]];
+
+function toneList(entry) {
+  const found = TONES.filter(([key]) => entry[key]);
+  if (!found.length) return [el("p", "확인된 뉴스 없음", "no-news")];
+  return found.map(([key, label]) => {
+    const news = entry[key];
+    const block = el("div", undefined, "news");
+    const line = el("p");
+    line.append(el("span", label, `tag ${key}`), news.note);
+    block.append(line, el("p", `${news.headline} (${news.source}, ${news.date})`, "source"));
+    return block;
+  });
+}
+
 function renderSummary(data) {
+  const sector = el("div", undefined, "sector");
+  sector.append(el("h3", `분야 · ${data.sector.name}`), ...toneList(data.sector));
   const list = el("ul", undefined, "causes");
   for (const item of data.items) {
     const line = el("li");
     const head = el("div", undefined, "cause-head");
-    head.append(el("strong", item.ticker), el("span", pp(item.contribution_pp), tone(item.contribution_pp)));
-    line.append(head, el("p", item.cause));
-    if (item.headline_used) {
-      line.append(el("p", `근거 헤드라인: ${item.headline_used} (${item.headline_source}, ${item.headline_date})`, "note"));
-    }
+    head.append(el("strong", item.ticker), el("span", `기간 기여도 ${pp(item.contribution_pp)}`, "contribution"));
+    line.append(head, ...toneList(item));
     list.append(line);
   }
-  const nodes = [el("p", data.overview, "headline"), list];
+  const nodes = [
+    el("p", data.overview, "headline"),
+    el("p", `${data.news_from} ~ ${data.news_to} 뉴스`, "note"),
+    sector,
+    list,
+  ];
   if (data.news_failed.length) {
-    nodes.push(el("p", `일부 뉴스 출처를 가져오지 못한 종목: ${data.news_failed.join(", ")}`, "note"));
+    nodes.push(el("p", `일부 뉴스 출처를 가져오지 못한 항목: ${data.news_failed.join(", ")}`, "note"));
   }
   $("summary-area").replaceChildren(...nodes);
 }
@@ -253,9 +272,9 @@ async function loadSummary() {
   const seq = requestSeq;
   const button = $("summary-button");
   button.disabled = true;
-  $("summary-area").replaceChildren(el("p", "뉴스를 모아 요약하는 중입니다.", "note"));
+  $("summary-area").replaceChildren(el("p", "최근 뉴스를 모아 정리하는 중입니다.", "note"));
   try {
-    const data = await fetchJson("/api/summary", "요약을 만들지 못했습니다.", {
+    const data = await fetchJson("/api/summary", "뉴스를 정리하지 못했습니다.", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ticker: select.value, period: periodSelect.value }),

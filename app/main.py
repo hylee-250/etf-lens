@@ -37,7 +37,7 @@ async def price_error_handler(_request, exc: PriceError):
 
 @app.exception_handler(SummaryError)
 def summary_error_handler(_request: Request, exc: SummaryError):
-    """요약 오류를 JSON으로 반환한다."""
+    """뉴스 정리 오류를 JSON으로 반환한다."""
     return JSONResponse({"error": str(exc)}, status_code=exc.status)
 
 
@@ -80,7 +80,7 @@ class SummaryRequest(BaseModel):
 
 @app.post("/api/summary")
 def api_summary(body: SummaryRequest, request: Request):
-    """기여도 상위·하위 종목의 원인 요약을 반환한다."""
+    """기여도 상위·하위 종목과 ETF 분야의 최근 호재·악재를 반환한다."""
     # 다른 사이트가 사용자의 브라우저로 유료 API를 호출하지 못하게 막는다.
     if request.headers.get("sec-fetch-site") not in (None, "same-origin", "none"):
         return JSONResponse({"error": "허용되지 않는 요청입니다."}, status_code=403)

@@ -12,6 +12,19 @@ import yfinance as yf
 
 PER_SOURCE = 8
 GOOGLE_URL = "https://news.google.com/rss/search"
+# 예측, 추천 의견, 실적 전 예상 기사는 호재·악재로 쓰지 않는다.
+SPECULATIVE = re.compile(
+    r"^(prediction|opinion)\b"
+    r"|\b(predicts?|prediction|price forecast|preview|what to watch|ahead of earnings|could)\b"
+    r"|\b(should you|is it (too late|time)|reason to buy|stock a buy|a better buy|a buy, a sell)\b"
+    r"|\bis\b.+\ba buy\b"
+    r"|\b(forecast|upside|fair value|(under|over)?valued|price target|buy the dip|room to run)\b"
+    r"|\b(top\b.{0,20}\bpick|stock picks?)\b",
+    re.IGNORECASE,
+)
+# "TSX-V:NOW"처럼 다른 거래소 표기가 붙은 티커는 다른 회사다.
+FOREIGN_LISTING = re.compile(r"\b(TSX-?V?|CVE|ASX|LSE|CSE)\s*:\s*[A-Z.]+")
+FUTURE_YEAR = re.compile(r"\b(?:in|for|into|by) (20\d\d)\b", re.IGNORECASE)
 LEGAL_SUFFIX = re.compile(
     r"[\s,]+(inc|corp|corporation|co|company|ltd|plc|holdings?|group|n\.?v|s\.?a|cl(ass)? ?[abc]|[abc])\.?$",
     re.IGNORECASE,
@@ -30,6 +43,7 @@ def short_name(name: str) -> str:
 
 def mentions(title: str, ticker: str, name: str) -> bool:
     """제목에 티커나 회사 이름의 첫 단어가 단어 단위로 있는지 확인한다."""
+    title = FOREIGN_LISTING.sub("", title)
     first_word = short_name(name).split()[0]
     return bool(
         re.search(rf"\b{re.escape(ticker)}\b", title)
@@ -37,35 +51,31 @@ def mentions(title: str, ticker: str, name: str) -> bool:
     )
 
 
-def yahoo_headlines(ticker: str, since: date, until: date) -> list[dict]:
+def is_factual(title: str, year: int) -> bool:
+    """예측이나 매수 의견이 아닌 제목인지 확인한다."""
+    if SPECULATIVE.search(title):
+        return False
+    return all(int(found) <= year for found in FUTURE_YEAR.findall(title))
+
+
+def yahoo_headlines(ticker: str, since: date, until: date, keep) -> list[dict]:
     """Yahoo Finance의 최근 뉴스 중 기간 안의 것을 반환한다."""
     found = []
     for entry in yf.Ticker(ticker).news or []:
         content = entry.get("content") or {}
         title = (content.get("title") or "").strip()
         published = (content.get("pubDate") or "")[:10]
-        if title and since.isoformat() <= published <= until.isoformat():
+        if title and since.isoformat() <= published <= until.isoformat() and keep(title):
             found.append({"title": title, "date": published, "source": "Yahoo Finance"})
     return found[:PER_SOURCE]
 
 
-def split_period(since: date, until: date) -> list[tuple[date, date]]:
-    """긴 기간은 구간을 나눈다. 한 번에 검색하면 결과가 최근 기사에 몰린다."""
-    days = (until - since).days + 1
-    count = 1 if days <= 45 else 3 if days <= 120 else 4
-    edges = [since + timedelta(days=days * i // count) for i in range(count + 1)]
-    return [(edges[i], edges[i + 1] - timedelta(days=1)) for i in range(count)]
-
-
-def google_headlines(ticker: str, name: str, since: date, until: date, limit: int) -> list[dict]:
+def google_headlines(query: str, since: date, until: date, keep) -> list[dict]:
     """Google 뉴스 RSS를 기간을 지정해 검색한다."""
     # after:/before:는 경계일을 빼는 경우가 있어 하루씩 넓히고 아래에서 다시 거른다.
-    query = (
-        f'"{short_name(name)}" OR {ticker} stock '
-        f"after:{since - timedelta(days=1)} before:{until + timedelta(days=1)}"
-    )
+    dated = f"{query} after:{since - timedelta(days=1)} before:{until + timedelta(days=1)}"
     response = requests.get(
-        GOOGLE_URL, params={"q": query, "hl": "en-US", "gl": "US", "ceid": "US:en"}, timeout=5
+        GOOGLE_URL, params={"q": dated, "hl": "en-US", "gl": "US", "ceid": "US:en"}, timeout=5
     )
     response.raise_for_status()
     found = []
@@ -75,24 +85,17 @@ def google_headlines(ticker: str, name: str, since: date, until: date, limit: in
             published = parsedate_to_datetime(item.findtext("pubDate") or "").date()
         except (TypeError, ValueError):
             continue
-        if since <= published <= until and mentions(title, ticker, name):
+        if since <= published <= until and keep(title):
             found.append({"title": title, "date": published.isoformat(), "source": "Google 뉴스"})
-        if len(found) == limit:
+        if len(found) == PER_SOURCE:
             break
     return found
 
 
-def fetch_headlines(ticker: str, name: str, since: date, until: date) -> tuple[list[dict], bool]:
-    """두 출처의 헤드라인을 합친다. 두 번째 값은 한 곳이라도 조회에 실패했는지다."""
+def _collect(fetchers: list) -> tuple[list[dict], bool]:
+    """여러 출처의 헤드라인을 합친다. 두 번째 값은 한 곳이라도 조회에 실패했는지다."""
     found: dict[str, dict] = {}
     failed = False
-    windows = split_period(since, until)
-    limit = PER_SOURCE // len(windows)
-    fetchers = [lambda: yahoo_headlines(ticker, since, until)]
-    fetchers += [
-        lambda start=start, end=end: google_headlines(ticker, name, start, end, limit)
-        for start, end in windows
-    ]
     for fetch in fetchers:
         try:
             for headline in fetch():
@@ -100,3 +103,27 @@ def fetch_headlines(ticker: str, name: str, since: date, until: date) -> tuple[l
         except Exception:
             failed = True
     return list(found.values()), failed
+
+
+def fetch_headlines(ticker: str, name: str, since: date, until: date) -> tuple[list[dict], bool]:
+    """제목에 해당 종목이 나오는 헤드라인을 Yahoo Finance와 Google 뉴스에서 모은다."""
+
+    def keep(title: str) -> bool:
+        return mentions(title, ticker, name) and is_factual(title, until.year)
+
+    query = f'"{short_name(name)}" OR {ticker} stock'
+    return _collect(
+        [
+            lambda: yahoo_headlines(ticker, since, until, keep),
+            lambda: google_headlines(query, since, until, keep),
+        ]
+    )
+
+
+def fetch_field_headlines(query: str, since: date, until: date) -> tuple[list[dict], bool]:
+    """ETF 분야의 헤드라인을 Google 뉴스에서 모은다."""
+
+    def keep(title: str) -> bool:
+        return is_factual(title, until.year)
+
+    return _collect([lambda: google_headlines(query, since, until, keep)])

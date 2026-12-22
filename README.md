@@ -1,8 +1,8 @@
 # ETF Lens
 
-보유 ETF의 구성종목, 기간별 수익률, 기여도를 한 화면에서 보는 개인 학습용 페이지입니다. 지금은 **4단계(원인 요약)** 까지 구현했습니다.
+보유 ETF의 구성종목, 기간별 수익률, 기여도를 한 화면에서 보는 개인 학습용 페이지입니다. 지금은 **4단계(최근 호재·악재)** 까지 구현했습니다.
 
-지원 ETF: XLK, QQQM, TIGER 미국S&P500(`360750`). 티커를 추가하려면 `app/holdings.py`의 `ETF_REGISTRY`에 항목을 넣고, 새 운용사라면 로더 함수를 추가합니다.
+지원 ETF: XLK, QQQM, TIGER 미국S&P500(`360750`). 티커를 추가하려면 `app/holdings.py`의 `ETF_REGISTRY`에 항목(`sector_name`, `sector_query` 포함)을 넣고, 새 운용사라면 로더 함수를 추가합니다.
 
 ## 실행
 
@@ -10,7 +10,7 @@
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env   # ANTHROPIC_API_KEY, MODEL_ID 입력 (원인 요약에만 필요)
+cp .env.example .env   # ANTHROPIC_API_KEY, MODEL_ID 입력 (최근 호재·악재에만 필요)
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8765
 ```
 
@@ -19,10 +19,12 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8765
 ## 4단계 확인
 
 1. `.env`에 `ANTHROPIC_API_KEY`와 `MODEL_ID`(`claude-haiku-5-5`)를 넣고 서버를 켭니다.
-2. ETF와 기간을 고르고 **원인 요약**을 누릅니다. 10초 안에 한 줄 요약, 상위·하위 3개 종목의 원인, 근거 헤드라인이 나와야 합니다.
-3. 다시 누르면 `data/cache/summaries/`의 저장된 결과를 씁니다.
+2. ETF와 기간을 고르고 **호재·악재 보기**를 누릅니다. 10초 안에 한 줄 요약, 분야의 호재·악재, 기여도 상위·하위 3개 종목의 호재·악재가 근거 헤드라인·출처·날짜와 함께 나와야 합니다.
+3. 같은 날 다시 누르면 `data/cache/summaries/`의 저장된 결과를 씁니다.
 
-Claude에는 수익률·기여도 숫자와 Yahoo Finance와 Google 뉴스 RSS에서 실제로 받은 헤드라인만 보냅니다. 목록에 없는 헤드라인을 근거로 든 응답은 "확인된 뉴스 없음"으로 바꿉니다. Yahoo는 최근 뉴스만 주고, Google 뉴스는 기간을 지정해 종목당 최대 8건을 씁니다. 45일이 넘는 기간은 3~4구간으로 나눠 검색합니다. 짧은 시간에 많이 요청하면 Google이 잠시 막습니다(HTTP 429). Google 뉴스 RSS는 공식 API가 아니라 형식이 바뀌거나 막힐 수 있으며, 그때는 Yahoo 뉴스만으로 요약합니다.
+원래 작업 문서의 4단계는 "선택한 기간의 등락 원인 요약"이었습니다. 요구가 바뀌어 지금은 **선택한 기간과 관계없이 최근 5일(오늘 포함, 서울 날짜 기준)의 호재·악재**를 보여 줍니다. 기간은 어떤 종목을 고를지(기여도 상위·하위)에만 씁니다. 뉴스가 그 기간의 등락 원인이라는 뜻은 아닙니다.
+
+Claude에는 종목 이름과 Yahoo Finance·Google 뉴스 RSS에서 실제로 받은 헤드라인만 보냅니다. 분야 검색어는 `ETF_REGISTRY`의 `sector_query`, 화면 이름은 `sector_name`입니다. 예측·추천으로 보이는 제목과, 종목 뉴스 중 제목에 그 종목이 없는 것은 미리 뺍니다. Claude는 헤드라인 번호를 답하며, 없는 번호를 단 항목과 고른 제목에 없는 영문 이름이 섞인 항목은 버립니다. 한 제목이 호재와 악재에 함께 쓰이면 악재만 남깁니다. 남은 항목이 없으면 "확인된 뉴스 없음"입니다. 응답 형식이 깨지면 한 번 더 요청합니다. 호재·악재 판단과 한국어 문장은 모델이 만들므로 틀릴 수 있어 원문 헤드라인을 함께 확인해야 합니다. 짧은 시간에 많이 요청하면 Google이 잠시 막습니다(HTTP 429). Google 뉴스 RSS는 공식 API가 아니라 형식이 바뀌거나 막힐 수 있습니다.
 
 ## 3단계 확인
 
@@ -63,6 +65,6 @@ data/holdings/360750.xlsx
 | GET | `/api/holdings/{ticker}` | 보유종목과 비중 |
 | GET | `/api/performance/{ticker}?period=1M` | 종목별 수익률·기여도, 요약 카드 값 |
 | GET | `/api/compare?a=XLK&b=QQQM&period=1M` | 두 ETF 비교 |
-| POST | `/api/summary` `{"ticker": "XLK", "period": "1M"}` | 원인 요약 |
+| POST | `/api/summary` `{"ticker": "XLK", "period": "1M"}` | 최근 호재·악재 |
 
 오류는 `{"error": "메시지"}` 형식입니다. 가격 요청이 실패해도 보유종목 표는 반환하고, 수익률은 비워 둡니다.

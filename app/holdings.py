@@ -29,6 +29,8 @@ ETF_REGISTRY = {
         "loader": "xlk",
         "price_ticker": "XLK",
         "currency": "USD",
+        "sector_name": "기술·반도체",
+        "sector_query": '"US tech stocks" OR "semiconductor stocks"',
     },
     "QQQM": {
         "ticker": "QQQM",
@@ -37,6 +39,8 @@ ETF_REGISTRY = {
         "price_ticker": "QQQM",
         "currency": "USD",
         "cusip": "46138G649",
+        "sector_name": "나스닥 100 기술주",
+        "sector_query": 'Nasdaq 100 tech stocks',
     },
     "360750": {
         "ticker": "360750",
@@ -45,6 +49,8 @@ ETF_REGISTRY = {
         "price_ticker": "360750.KS",
         "currency": "KRW",
         "ksd_fund": "KR7360750004",
+        "sector_name": "S&P 500·미국 증시",
+        "sector_query": 'S&P 500 OR "US stock market"',
     },
 }
 

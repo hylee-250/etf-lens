@@ -262,4 +262,12 @@ h1 { white-space: nowrap; }
 .causes { list-style: none; margin: 0; padding: 0; }
 .causes li { padding: 10px 0; border-top: 1px solid var(--line); }
 .causes p { margin: 4px 0 0; }
-.cause-head { display: flex; gap: 10px; }
+.cause-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.contribution, .no-news, .source { color: var(--muted); font-size: 12px; }
+.sector { padding: 10px 0; border-top: 1px solid var(--line); }
+.sector h3 { margin: 0; }
+.sector p, .news p { margin: 4px 0 0; }
+.news { margin-top: 8px; overflow-wrap: anywhere; }
+.tag { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.tag.good { background: #dff0e3; color: #14602c; }
+.tag.bad { background: #fbe3e0; color: #93190f; }
