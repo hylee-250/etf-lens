@@ -22,6 +22,13 @@ TONES = ("good", "bad")
 SUMMARY_DIR = DATA_DIR / "cache" / "summaries"
 # 제목에 없어도 번역문에 흔히 붙는 영문 약어.
 COMMON_TERMS = {"ai", "ceo", "pc", "etf"}
+# 모델이 가끔 규제·소송 기사를 호재로 분류해서 제목의 단어로 한 번 더 거른다.
+ADVERSE = re.compile(
+    r"\b(curbs?|bans?|banned|lawsuit|sued|probe|antitrust|investigation|recall|layoffs?"
+    r"|downgrade[sd]?|crisis|plung\w*|slump\w*|sinks?|fined)\b",
+    re.IGNORECASE,
+)
+RELIEF = re.compile(r"\b(lift\w*|eas\w+|dismiss\w*|drops?|wins?|ends?|avoid\w*|settl\w+)\b", re.IGNORECASE)
 
 SYSTEM_PROMPT = """당신은 최근 며칠의 뉴스를 호재와 악재로 정리하는 보조입니다. 아래 헤드라인만 근거로 한국어로 짧게 쓰세요.
 - sector에는 ETF 분야(field) 헤드라인에서 호재(good) 하나, 악재(bad) 하나를 고르세요.
@@ -161,6 +168,10 @@ def pick_tones(reply: object, headlines: list[dict], company: str = "") -> dict:
     notes = {tone: pick_note(reply.get(tone), headlines, company) for tone in TONES}
     # 제목 하나를 호재와 악재에 같이 쓰면 호재 쪽이 억지 해석인 경우가 많아 뺀다.
     if notes["good"] and notes["bad"] and notes["good"]["headline"] == notes["bad"]["headline"]:
+        notes["good"] = None
+    good = notes["good"]
+    if good and ADVERSE.search(good["headline"]) and not RELIEF.search(good["headline"]):
+        notes["bad"] = notes["bad"] or good
         notes["good"] = None
     return notes
 
