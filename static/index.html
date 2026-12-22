@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>ETF 기여도 분석</title>
   <link rel="stylesheet" href="/static/style.css" />
+  <link rel="stylesheet" href="/heatmap.css" />
 </head>
 <body>
   <header class="topbar">
@@ -67,8 +68,13 @@
         <div id="summary-area" aria-live="polite"></div>
       </section>
 
+      <div class="view-toggle" role="group" aria-label="보기 방식">
+        <button type="button" id="view-list" aria-pressed="true">표</button>
+        <button type="button" id="view-map" aria-pressed="false">히트맵</button>
+      </div>
+      <div id="heatmap" hidden></div>
       <p class="meta" id="meta"></p>
-      <div class="table-wrap">
+      <div class="table-wrap" id="table-wrap">
         <table>
           <thead>
             <tr id="head-row">
@@ -106,6 +112,7 @@
   <footer>
     개인 학습용, 투자 조언 아님 · 데이터 출처: 운용사 공시, Yahoo Finance, Google 뉴스
   </footer>
+  <script src="/heatmap.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@ const periodSelect = $("period-select");
 const compareToggle = $("compare-toggle");
 
 let requestSeq = 0;
+let mapView = false;
 let rows = [];
 let sort = { key: "contribution", dir: -1 };
 
@@ -104,6 +105,15 @@ function showWarning(messages) {
   $("warning").textContent = messages.join(" ");
 }
 
+function showView() {
+  $("view-list").setAttribute("aria-pressed", String(!mapView));
+  $("view-map").setAttribute("aria-pressed", String(mapView));
+  $("table-wrap").hidden = mapView;
+  $("meta").hidden = mapView;
+  $("heatmap").hidden = !mapView;
+  if (mapView) Heatmap.render($("heatmap"), rows);
+}
+
 function renderPerformance(data) {
   const summary = data.summary;
   setValue("card-etf", summary.etf_return_pct, pct);
@@ -136,6 +146,8 @@ function renderPerformance(data) {
   }
   showWarning(warnings);
   $("single-view").hidden = false;
+  // 히트맵은 화면에 보인 뒤에야 크기를 잴 수 있다.
+  showView();
 }
 
 function compareColumn(side, otherTicker) {
@@ -329,6 +341,13 @@ $("head-row").addEventListener("click", (event) => {
   sort = sort.key === key ? { key, dir: -sort.dir } : { key, dir: textColumn ? 1 : -1 };
   renderTable();
 });
+
+for (const [id, value] of [["view-list", false], ["view-map", true]]) {
+  $(id).addEventListener("click", () => {
+    mapView = value;
+    showView();
+  });
+}
 
 $("summary-button").addEventListener("click", loadSummary);
 

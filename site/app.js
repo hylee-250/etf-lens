@@ -6,6 +6,7 @@ let period = "1M";
 let rows = [];
 let expanded = false;
 let requestSeq = 0;
+let mapView = false;
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -78,6 +79,14 @@ function renderList() {
   $("more").textContent = expanded ? "상위 20개만 보기" : `전체 종목 보기 (${rows.length}개)`;
 }
 
+function showView() {
+  $("view-list").setAttribute("aria-pressed", String(!mapView));
+  $("view-map").setAttribute("aria-pressed", String(mapView));
+  $("list-view").hidden = mapView;
+  $("heatmap").hidden = !mapView;
+  if (mapView) Heatmap.render($("heatmap"), rows);
+}
+
 function render(data) {
   const summary = data.summary;
   setCard("card-etf", summary.etf_return_pct, pct);
@@ -114,6 +123,8 @@ async function load() {
     render(data);
     $("status").hidden = true;
     $("content").hidden = false;
+    // 히트맵은 화면에 보인 뒤에야 크기를 잴 수 있다.
+    showView();
   } catch {
     if (seq !== requestSeq) return;
     $("status").textContent = "이 ETF·기간의 데이터가 없습니다. 다른 것을 골라 주세요.";
@@ -145,6 +156,12 @@ async function start() {
     expanded = !expanded;
     renderList();
   });
+  for (const [id, value] of [["view-list", false], ["view-map", true]]) {
+    $(id).addEventListener("click", () => {
+      mapView = value;
+      showView();
+    });
+  }
   await load();
 }
 

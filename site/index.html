@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="light dark" />
   <title>ETF 기여도</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="heatmap.css" />
 </head>
 <body>
   <header>
@@ -33,14 +34,22 @@
       </section>
 
       <h2>보유종목</h2>
-      <p class="muted">기여도 순입니다. 오른쪽 숫자는 수익률과 기여도입니다.</p>
-      <ul id="list" class="list"></ul>
-      <button type="button" id="more" hidden></button>
+      <div class="view-toggle" role="group" aria-label="보기 방식">
+        <button type="button" id="view-list" aria-pressed="true">목록</button>
+        <button type="button" id="view-map" aria-pressed="false">히트맵</button>
+      </div>
+      <div id="heatmap" hidden></div>
+      <div id="list-view">
+        <p class="muted">기여도 순입니다. 오른쪽 숫자는 수익률과 기여도입니다.</p>
+        <ul id="list" class="list"></ul>
+        <button type="button" id="more" hidden></button>
+      </div>
       <p class="muted" id="assumption"></p>
     </div>
   </main>
 
   <footer>개인 학습용, 투자 조언 아님 · 데이터 출처: 운용사 공시, Yahoo Finance</footer>
+  <script src="heatmap.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

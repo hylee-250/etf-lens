@@ -47,6 +47,18 @@ def index():
     return FileResponse(STATIC_DIR / "index.html")
 
 
+@app.get("/heatmap.js")
+def heatmap_script():
+    """휴대폰 화면과 함께 쓰는 히트맵 스크립트를 반환한다."""
+    return FileResponse(ROOT / "site" / "heatmap.js")
+
+
+@app.get("/heatmap.css")
+def heatmap_style():
+    """휴대폰 화면과 함께 쓰는 히트맵 스타일을 반환한다."""
+    return FileResponse(ROOT / "site" / "heatmap.css")
+
+
 @app.get("/api/etfs")
 def api_etfs():
     """지원 ETF 목록을 반환한다."""
