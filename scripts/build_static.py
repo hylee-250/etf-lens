@@ -17,11 +17,13 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+import app.summarize  # noqa: E402
 from app.attribution import build_comparison, build_performance  # noqa: E402
 from app.holdings import get_holdings, list_etfs  # noqa: E402
 from app.prices import PERIODS, price_cache_paths  # noqa: E402
 
 OUTPUT_DIR = ROOT / "site" / "data"
+CONFIG_PATH = ROOT / "build_config.json"
 COMPARE_PAIRS = [("XLK", "QQQM")]
 ATTEMPTS = 3
 RETRY_WAIT_SECONDS = 20
@@ -74,6 +76,43 @@ def load_prices_with_retry(ticker: str) -> bool:
     return False
 
 
+def reuse_news(fetch):
+    """한 번의 실행에서 같은 뉴스 검색을 반복하지 않는다. 실패한 검색은 저장하지 않는다."""
+    found: dict = {}
+
+    def cached(*args):
+        if args in found:
+            return found[args]
+        headlines, failed = fetch(*args)
+        if not failed:
+            found[args] = (headlines, failed)
+        return headlines, failed
+
+    return cached
+
+
+def build_summaries(folder: Path, available: set[str]) -> list[dict]:
+    """설정한 ETF·기간의 최근 호재·악재를 만든다. 실패 목록을 반환한다."""
+    config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    app.summarize.fetch_headlines = reuse_news(app.summarize.fetch_headlines)
+    app.summarize.fetch_field_headlines = reuse_news(app.summarize.fetch_field_headlines)
+    failures = []
+    for ticker in config["summary_etfs"]:
+        if ticker not in available:
+            continue
+        for period in config["summary_periods"]:
+            try:
+                result = app.summarize.summarize(ticker, period)
+                write_json(folder, f"summary_{ticker}_{period}.json", result)
+                log(f"{ticker} {period} 요약 완료")
+            except Exception as exc:
+                log(f"{ticker} {period} 요약 실패: {exc}")
+                failures.append(
+                    {"ticker": ticker, "period": period, "stage": "summary", "error": "요약을 만들지 못했습니다."}
+                )
+    return failures
+
+
 def build(folder: Path) -> tuple[dict, int]:
     """folder에 JSON을 쓰고 meta 내용과 가격까지 성공한 ETF 수를 반환한다."""
     failures: list[dict] = []
@@ -119,6 +158,9 @@ def build(folder: Path) -> tuple[dict, int]:
                 log(f"{a}-{b} {period} 비교 실패: {exc}")
                 failures.append({"ticker": f"{a}-{b}", "period": period, "error": "계산하지 못했습니다."})
         pairs.append([a, b])
+
+    if priced:
+        failures += build_summaries(folder, available)
 
     meta = {
         "generated_at_kst": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds"),

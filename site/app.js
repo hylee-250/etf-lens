@@ -59,6 +59,37 @@ function renderBars(summary) {
   $("bars").replaceChildren(...(nodes.length ? nodes : [el("p", "표시할 기여도가 없습니다.", "muted")]));
 }
 
+function toneNodes(entry) {
+  const nodes = [];
+  for (const [key, label] of [["good", "호재"], ["bad", "악재"]]) {
+    const note = entry[key];
+    if (!note) continue;
+    const line = el("p");
+    line.append(el("span", label, `tag ${key}`), note.note);
+    nodes.push(line, el("p", `${note.headline} (${note.source}, ${note.date})`, "source"));
+  }
+  return nodes.length ? nodes : [el("p", "확인된 뉴스 없음", "muted")];
+}
+
+function renderSummary(data) {
+  if (!data) {
+    $("summary").replaceChildren(el("p", "요약 없음", "muted"));
+    return;
+  }
+  const blocks = [{ title: `분야 · ${data.sector.name}`, entry: data.sector }].concat(
+    data.items.map((item) => ({ title: item.ticker, entry: item })),
+  );
+  $("summary").replaceChildren(
+    el("p", data.overview),
+    el("p", `${data.news_from} ~ ${data.news_to} 뉴스입니다. 선택한 기간의 등락 원인을 설명하는 것은 아닙니다.`, "muted"),
+    ...blocks.map(({ title, entry }) => {
+      const block = el("div", undefined, "news");
+      block.append(el("h3", title), ...toneNodes(entry));
+      return block;
+    }),
+  );
+}
+
 function renderList() {
   const visible = expanded ? rows : rows.slice(0, FIRST_COUNT);
   $("list").replaceChildren(
@@ -102,7 +133,7 @@ function render(data) {
   rows = data.holdings;
   renderList();
 
-  const notes = meta.failures.map((f) => `${f.ticker}${f.period ? ` ${f.period}` : ""}: ${f.error}`);
+  const notes = meta.failures.filter((f) => f.stage !== "summary").map((f) => `${f.ticker}${f.period ? ` ${f.period}` : ""}: ${f.error}`);
   if (data.price_error) notes.push("이 ETF의 가격을 불러오지 못했습니다.");
   $("notice").textContent = notes.join(" ");
   $("notice").hidden = !notes.length;
@@ -117,10 +148,16 @@ async function load() {
   $("status").hidden = false;
   $("status").textContent = "불러오는 중입니다.";
   try {
-    const data = await fetchJson(`data/${encodeURIComponent($("etf").value)}_${period}.json`);
+    const key = `${encodeURIComponent($("etf").value)}_${period}`;
+    // 요약 파일이 없거나 깨져도 나머지 화면은 보여 준다.
+    const [data, summary] = await Promise.all([
+      fetchJson(`data/${key}.json`),
+      fetchJson(`data/summary_${key}.json`).catch(() => null),
+    ]);
     if (seq !== requestSeq) return;
     expanded = false;
     render(data);
+    renderSummary(summary);
     $("status").hidden = true;
     $("content").hidden = false;
     // 히트맵은 화면에 보인 뒤에야 크기를 잴 수 있다.
