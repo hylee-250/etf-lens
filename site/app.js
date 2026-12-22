@@ -1,0 +1,151 @@
+const $ = (id) => document.getElementById(id);
+const FIRST_COUNT = 20;
+
+let meta = null;
+let period = "1M";
+let rows = [];
+let expanded = false;
+let requestSeq = 0;
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+const isMissing = (value) => value === null || value === undefined;
+const tone = (value) => (isMissing(value) || value === 0 ? "" : value > 0 ? "up" : "down");
+
+function signed(value, unit) {
+  if (isMissing(value)) return "-";
+  const text = value.toFixed(2);
+  if (Number(text) === 0) return `0.00${unit}`;
+  return `${value > 0 ? "+" : ""}${text}${unit}`;
+}
+
+const pct = (value) => signed(value, "%");
+const pp = (value) => signed(value, "%p");
+
+// 매일 다시 만들어지는 파일이라 브라우저 캐시를 그대로 쓰지 않는다.
+async function fetchJson(path) {
+  const response = await fetch(path, { cache: "no-cache" });
+  if (!response.ok) throw new Error(`${path} ${response.status}`);
+  return response.json();
+}
+
+function setCard(id, value, format) {
+  $(id).textContent = format(value);
+  $(id).className = tone(value);
+}
+
+function renderBars(summary) {
+  const items = [...summary.top, ...[...summary.bottom].reverse()];
+  const max = Math.max(...items.map((r) => Math.abs(r.contribution_pp)), 0.001);
+  const nodes = items.map((row) => {
+    const line = el("div", undefined, "bar-row");
+    const track = el("div", undefined, "track");
+    const bar = el("span", undefined, `bar ${tone(row.contribution_pp)}`);
+    bar.style.width = `${(Math.abs(row.contribution_pp) / max) * 50}%`;
+    track.append(bar);
+    line.append(
+      el("span", row.ticker),
+      track,
+      el("span", pp(row.contribution_pp), `num ${tone(row.contribution_pp)}`),
+    );
+    return line;
+  });
+  $("bars").replaceChildren(...(nodes.length ? nodes : [el("p", "표시할 기여도가 없습니다.", "muted")]));
+}
+
+function renderList() {
+  const visible = expanded ? rows : rows.slice(0, FIRST_COUNT);
+  $("list").replaceChildren(
+    ...visible.map((row) => {
+      const item = el("li");
+      const name = el("div", row.name);
+      name.append(el("div", row.ticker, "muted"));
+      const numbers = el("div", undefined, "num");
+      numbers.append(
+        el("span", pct(row.return_pct), tone(row.return_pct)),
+        el("strong", pp(row.contribution_pp), tone(row.contribution_pp)),
+      );
+      item.append(name, numbers);
+      return item;
+    }),
+  );
+  $("more").hidden = rows.length <= FIRST_COUNT;
+  $("more").textContent = expanded ? "상위 20개만 보기" : `전체 종목 보기 (${rows.length}개)`;
+}
+
+function render(data) {
+  const summary = data.summary;
+  setCard("card-etf", summary.etf_return_pct, pct);
+  setCard("card-sum", summary.contribution_sum_pp, pp);
+  setCard("card-gap", summary.unexplained_pp, pp);
+  $("card-date").textContent = data.price_as_of || "-";
+  const generated = meta.generated_at_kst.slice(0, 16).replace("T", " ");
+  $("generated").textContent = `생성 ${generated} KST · 보유종목 기준일 ${data.as_of || "-"}`;
+  $("assumption").textContent =
+    "기간 시작 비중은 현재 보유종목 비중과 수익률로 추정한 값이며, 리밸런싱은 반영하지 않습니다." +
+    (data.currency === "KRW" ? " 원화 ETF의 차이에는 환율과 한·미 거래 시차가 포함됩니다." : "");
+  renderBars(summary);
+  rows = data.holdings;
+  renderList();
+
+  const notes = meta.failures.map((f) => `${f.ticker}${f.period ? ` ${f.period}` : ""}: ${f.error}`);
+  if (data.price_error) notes.push("이 ETF의 가격을 불러오지 못했습니다.");
+  $("notice").textContent = notes.join(" ");
+  $("notice").hidden = !notes.length;
+}
+
+async function load() {
+  const seq = ++requestSeq;
+  for (const button of $("periods").children) {
+    button.setAttribute("aria-pressed", String(button.textContent === period));
+  }
+  $("content").hidden = true;
+  $("status").hidden = false;
+  $("status").textContent = "불러오는 중입니다.";
+  try {
+    const data = await fetchJson(`data/${encodeURIComponent($("etf").value)}_${period}.json`);
+    if (seq !== requestSeq) return;
+    expanded = false;
+    render(data);
+    $("status").hidden = true;
+    $("content").hidden = false;
+  } catch {
+    if (seq !== requestSeq) return;
+    $("status").textContent = "이 ETF·기간의 데이터가 없습니다. 다른 것을 골라 주세요.";
+  }
+}
+
+async function start() {
+  try {
+    meta = await fetchJson("data/meta.json");
+  } catch {
+    $("status").textContent = "데이터를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.";
+    return;
+  }
+  $("etf").replaceChildren(...meta.etfs.map((etf) => new Option(`${etf.name} (${etf.ticker})`, etf.ticker)));
+  if (!meta.periods.includes(period)) period = meta.periods[0];
+  $("periods").replaceChildren(
+    ...meta.periods.map((key) => {
+      const button = el("button", key);
+      button.type = "button";
+      button.addEventListener("click", () => {
+        period = key;
+        load();
+      });
+      return button;
+    }),
+  );
+  $("etf").addEventListener("change", load);
+  $("more").addEventListener("click", () => {
+    expanded = !expanded;
+    renderList();
+  });
+  await load();
+}
+
+start();

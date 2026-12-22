@@ -89,4 +89,13 @@ python3 scripts/build_static.py
 
 TIGER 수동 파일(`data/holdings/360750.xlsx`)은 git에 없으므로, 다른 컴퓨터에서 미래에셋 다운로드가 막히면 TIGER는 실패 목록에 들어갑니다.
 
-휴대폰용 화면(M2), 요약 미리 만들기(M3), 매일 자동 갱신(M4)은 아직 없습니다.
+## 휴대폰에서 보기 (M2: 정적 페이지)
+
+```bash
+python3 scripts/build_static.py
+cd site && python3 -m http.server 8799 --bind 127.0.0.1
+```
+
+`http://127.0.0.1:8799`를 열고 브라우저 개발자 도구에서 폭 390px로 봅니다. 서버 API 없이 `site/data/`의 JSON만 읽습니다. 종목은 상위 20개를 먼저 보여 주고 **전체 종목 보기**로 펼칩니다. 다크 모드는 시스템 설정을 따릅니다. 아직 휴대폰에서 접속할 주소는 없으며 M4(GitHub Pages)에서 생깁니다.
+
+요약 미리 만들기(M3), 매일 자동 갱신(M4)은 아직 없습니다.

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>ETF 기여도</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>ETF 기여도</h1>
+    <select id="etf" aria-label="ETF"></select>
+    <div id="periods" class="periods" role="group" aria-label="기간"></div>
+  </header>
+
+  <main>
+    <p id="status" role="status">불러오는 중입니다.</p>
+    <p id="notice" class="notice" hidden></p>
+
+    <div id="content" hidden>
+      <section class="cards">
+        <div><span>ETF 실제 수익률</span><strong id="card-etf"></strong></div>
+        <div><span>기여도 합계</span><strong id="card-sum"></strong></div>
+        <div><span>설명 안 되는 차이</span><strong id="card-gap"></strong></div>
+        <div><span>데이터 기준일</span><strong id="card-date"></strong></div>
+      </section>
+      <p class="muted" id="generated"></p>
+
+      <section class="panel">
+        <h2>기여도 상위 · 하위 5개</h2>
+        <div id="bars"></div>
+      </section>
+
+      <h2>보유종목</h2>
+      <p class="muted">기여도 순입니다. 오른쪽 숫자는 수익률과 기여도입니다.</p>
+      <ul id="list" class="list"></ul>
+      <button type="button" id="more" hidden></button>
+      <p class="muted" id="assumption"></p>
+    </div>
+  </main>
+
+  <footer>개인 학습용, 투자 조언 아님 · 데이터 출처: 운용사 공시, Yahoo Finance</footer>
+  <script src="app.js"></script>
+</body>
+</html>
