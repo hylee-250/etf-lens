@@ -11,7 +11,12 @@
 <body>
   <header>
     <h1>ETF 기여도</h1>
+    <div class="view-toggle modes" role="group" aria-label="모드" id="modes" hidden>
+      <button type="button" id="mode-single" aria-pressed="true">ETF 하나</button>
+      <button type="button" id="mode-compare" aria-pressed="false">두 ETF 비교</button>
+    </div>
     <select id="etf" aria-label="ETF"></select>
+    <select id="pair" aria-label="비교할 ETF" hidden></select>
     <div id="periods" class="periods" role="group" aria-label="기간"></div>
   </header>
 
@@ -51,6 +56,16 @@
         <button type="button" id="more" hidden></button>
       </div>
       <p class="muted" id="assumption"></p>
+    </div>
+
+    <div id="compare" hidden>
+      <p id="compare-headline"></p>
+      <p class="muted" id="compare-generated"></p>
+      <h2>수익률 차이를 만든 종목</h2>
+      <p class="muted" id="compare-note"></p>
+      <ul id="gaps" class="list gaps"></ul>
+      <div id="sides"></div>
+      <p class="muted">비중은 기간 시작 시점의 추정값이며, 리밸런싱은 반영하지 않습니다.</p>
     </div>
   </main>
 

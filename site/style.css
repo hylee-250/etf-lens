@@ -128,3 +128,9 @@ h3 { font-size: 16px; margin: 0 0 4px; }
 .tag.bad { color: var(--down); }
 
 .source a { display: block; min-height: 44px; color: inherit; text-decoration: underline; }
+
+.modes { margin-bottom: 10px; }
+.view-toggle.modes button { flex: 1; }
+.gap-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 2px 0; }
+.list.gaps li { display: block; }
+.badge { display: inline-block; margin-left: 8px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; font-style: normal; font-weight: 400; color: var(--muted); }

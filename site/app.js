@@ -7,6 +7,7 @@ let rows = [];
 let expanded = false;
 let requestSeq = 0;
 let mapView = false;
+let comparing = false;
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -160,15 +161,99 @@ function render(data) {
   $("notice").hidden = !notes.length;
 }
 
+function setGenerated(id, suffix) {
+  const generated = meta.generated_at_kst.slice(0, 16).replace("T", " ");
+  $(id).textContent = `생성 ${generated} KST · ${suffix}`;
+}
+
+const weight = (value) => (isMissing(value) ? "미보유" : `${(value * 100).toFixed(2)}%`);
+
+function renderGaps(data) {
+  const { a, b } = data;
+  $("gaps").replaceChildren(
+    ...data.gaps.map((gap) => {
+      const item = el("li");
+      const head = el("div", undefined, "gap-head");
+      const name = el("strong", gap.ticker);
+      if (isMissing(gap.weight_a)) name.append(el("em", `${b.ticker}에만`, "badge"));
+      if (isMissing(gap.weight_b)) name.append(el("em", `${a.ticker}에만`, "badge"));
+      head.append(name, el("strong", `차이 ${pp(gap.gap_pp)}`, `num ${tone(gap.gap_pp)}`));
+      item.append(head, el("div", `수익률 ${pct(gap.return_pct)}`, "muted"));
+      for (const [side, share, value] of [
+        [a, gap.weight_a, gap.contribution_a_pp],
+        [b, gap.weight_b, gap.contribution_b_pp],
+      ]) {
+        const line = el("div", undefined, "gap-head");
+        line.append(el("span", `${side.ticker} 비중 ${weight(share)}`), el("span", pp(value), `num ${tone(value)}`));
+        item.append(line);
+      }
+      return item;
+    }),
+  );
+}
+
+function sidePanel(side, other) {
+  const panel = el("section", undefined, "panel");
+  panel.append(el("h2", `${side.ticker} 상위 · 하위`));
+  for (const [title, items] of [["기여도 상위", side.top], ["기여도 하위", side.bottom]]) {
+    panel.append(el("h3", title));
+    for (const row of items) {
+      const line = el("div", undefined, "gap-head");
+      const name = el("span", row.ticker);
+      if (row.only_here) name.append(el("em", `${other.ticker}에 없음`, "badge"));
+      line.append(name, el("span", pp(row.contribution_pp), `num ${tone(row.contribution_pp)}`));
+      panel.append(line);
+    }
+    if (!items.length) panel.append(el("p", "해당 종목 없음", "muted"));
+  }
+  return panel;
+}
+
+function renderCompare(data) {
+  const { a, b } = data;
+  const line = (side) => {
+    const node = el("div", undefined, "gap-head");
+    node.append(el("span", `${side.ticker} 수익률`), el("strong", pct(side.etf_return_pct), `num ${tone(side.etf_return_pct)}`));
+    return node;
+  };
+  const gap = el("div", undefined, "gap-head");
+  gap.append(el("span", "차이"), el("strong", pp(data.return_gap_pp), `num ${tone(data.return_gap_pp)}`));
+  $("compare-headline").replaceChildren(line(a), line(b), gap);
+  setGenerated("compare-generated", `데이터 기준일 ${a.price_as_of || "-"}`);
+  $("compare-note").textContent =
+    `기여도 차이(${a.ticker} − ${b.ticker})가 큰 순서입니다. 한쪽에 없는 종목은 0으로 계산합니다.`;
+  renderGaps(data);
+  $("sides").replaceChildren(sidePanel(a, b), sidePanel(b, a));
+}
+
+function showMode() {
+  $("mode-single").setAttribute("aria-pressed", String(!comparing));
+  $("mode-compare").setAttribute("aria-pressed", String(comparing));
+  $("etf").hidden = comparing;
+  $("pair").hidden = !comparing || meta.compare_pairs.length < 2;
+}
+
 async function load() {
   const seq = ++requestSeq;
   for (const button of $("periods").children) {
     button.setAttribute("aria-pressed", String(button.textContent === period));
   }
+  showMode();
   $("content").hidden = true;
+  $("compare").hidden = true;
+  $("notice").hidden = true;
   $("status").hidden = false;
   $("status").textContent = "불러오는 중입니다.";
   try {
+    if (comparing) {
+      const [a, b] = $("pair").value.split("_").map(encodeURIComponent);
+      const data = await fetchJson(`data/compare_${a}_${b}_${period}.json`);
+      if (seq !== requestSeq) return;
+      renderCompare(data);
+      $("status").hidden = true;
+      $("compare").hidden = false;
+      return;
+    }
     const key = `${encodeURIComponent($("etf").value)}_${period}`;
     // 요약 파일이 없거나 깨져도 나머지 화면은 보여 준다.
     const [data, summary] = await Promise.all([
@@ -210,6 +295,15 @@ async function start() {
     }),
   );
   $("etf").addEventListener("change", load);
+  $("pair").replaceChildren(...meta.compare_pairs.map(([a, b]) => new Option(`${a} vs ${b}`, `${a}_${b}`)));
+  $("pair").addEventListener("change", load);
+  $("modes").hidden = !meta.compare_pairs.length;
+  for (const [id, value] of [["mode-single", false], ["mode-compare", true]]) {
+    $(id).addEventListener("click", () => {
+      comparing = value;
+      load();
+    });
+  }
   $("more").addEventListener("click", () => {
     expanded = !expanded;
     renderList();
