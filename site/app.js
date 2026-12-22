@@ -166,7 +166,7 @@ function setGenerated(id, suffix) {
   $(id).textContent = `생성 ${generated} KST · ${suffix}`;
 }
 
-const weight = (value) => (isMissing(value) ? "미보유" : `${(value * 100).toFixed(2)}%`);
+const holding = (value) => (isMissing(value) ? "미보유" : `비중 ${(value * 100).toFixed(2)}%`);
 
 function renderGaps(data) {
   const { a, b } = data;
@@ -184,7 +184,7 @@ function renderGaps(data) {
         [b, gap.weight_b, gap.contribution_b_pp],
       ]) {
         const line = el("div", undefined, "gap-head");
-        line.append(el("span", `${side.ticker} 비중 ${weight(share)}`), el("span", pp(value), `num ${tone(value)}`));
+        line.append(el("span", `${side.ticker} ${holding(share)}`), el("span", pp(value), `num ${tone(value)}`));
         item.append(line);
       }
       return item;
