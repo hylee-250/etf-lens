@@ -8,8 +8,9 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.attribution import build_comparison, build_performance
 from app.holdings import HoldingsError, get_holdings, list_etfs
-from app.prices import PriceError, latest_price_date, load_prices, normalize_period, returns_for_period
+from app.prices import PriceError
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = ROOT / "static"
@@ -52,45 +53,11 @@ def api_holdings(ticker: str):
 
 @app.get("/api/performance/{ticker}")
 def api_performance(ticker: str, period: str = "1M"):
-    """보유종목에 선택 기간의 수익률을 붙여 반환한다. 가격이 없으면 수익률은 null이다."""
-    period_key = normalize_period(period)
-    holdings_payload = get_holdings(ticker)
-    tickers = [row["ticker"] for row in holdings_payload["holdings"]]
-    price_error = None
-    returns: dict = {}
-    price_as_of = None
-    from_price_cache = False
-    try:
-        prices, from_price_cache = load_prices(holdings_payload["ticker"], tickers)
-        returns = returns_for_period(prices, period_key)
-        price_as_of = latest_price_date(prices)
-    except PriceError as exc:
-        price_error = str(exc)
+    """종목별 수익률·기여도와 요약 카드 값을 반환한다."""
+    return build_performance(ticker, period)
 
-    rows = []
-    missing = []
-    for row in holdings_payload["holdings"]:
-        item = dict(row)
-        value = returns.get(row["ticker"])
-        item["return"] = value
-        item["return_pct"] = None if value is None else round(value * 100, 2)
-        if row["ticker"] != "OTHER" and value is None:
-            missing.append(row["ticker"])
-        rows.append(item)
 
-    return {
-        "ticker": holdings_payload["ticker"],
-        "name": holdings_payload["name"],
-        "period": period_key,
-        "as_of": holdings_payload.get("as_of"),
-        "price_as_of": price_as_of,
-        "source": holdings_payload.get("source"),
-        "from_cache": holdings_payload.get("from_cache"),
-        "from_price_cache": from_price_cache,
-        "count": len(rows),
-        "weight_sum": holdings_payload.get("weight_sum"),
-        "weight_sum_pct": holdings_payload.get("weight_sum_pct"),
-        "missing_prices": missing,
-        "price_error": price_error,
-        "holdings": rows,
-    }
+@app.get("/api/compare")
+def api_compare(a: str, b: str, period: str = "1M"):
+    """두 ETF의 같은 기간 기여도를 비교한다."""
+    return build_comparison(a, b, period)

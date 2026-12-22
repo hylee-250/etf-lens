@@ -171,14 +171,6 @@ def series_return(series: pd.Series, period: str) -> float | None:
     return end_price / start_price - 1.0
 
 
-def returns_for_period(prices: pd.DataFrame, period: str) -> dict[str, float | None]:
-    """가격 표의 각 종목에 대해 기간 수익률을 계산한다."""
-    result = {}
-    for ticker in prices.columns:
-        result[str(ticker)] = series_return(prices[ticker], period)
-    return result
-
-
 def latest_price_date(prices: pd.DataFrame) -> str | None:
     """가격 표에서 가장 최근 날짜를 YYYY-MM-DD로 반환한다."""
     if prices.empty:

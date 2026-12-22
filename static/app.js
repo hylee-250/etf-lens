@@ -1,130 +1,283 @@
-const select = document.getElementById("etf-select");
-const periodSelect = document.getElementById("period-select");
-const statusEl = document.getElementById("status");
-const errorEl = document.getElementById("error");
-const warningEl = document.getElementById("warning");
-const summaryEl = document.getElementById("summary");
-const tableWrap = document.getElementById("table-wrap");
-const body = document.getElementById("holdings-body");
+const $ = (id) => document.getElementById(id);
+const select = $("etf-select");
+const selectB = $("etf-b-select");
+const periodSelect = $("period-select");
+const compareToggle = $("compare-toggle");
+
 let requestSeq = 0;
+let rows = [];
+let sort = { key: "contribution", dir: -1 };
 
-function showError(message) {
-  errorEl.hidden = false;
-  errorEl.textContent = message;
-  warningEl.hidden = true;
-  summaryEl.hidden = true;
-  tableWrap.hidden = true;
+const ASSUMPTION =
+  "비중은 현재 보유종목 파일 기준의 근사값이며, 기간 중 비중 변화와 리밸런싱은 반영하지 않습니다. 수익률은 수정종가 기준입니다.";
+const FX_NOTE =
+  " 원화 ETF는 종목 수익률을 달러로, ETF 수익률을 원화로 계산하므로 차이에 환율(과 한·미 거래 시차)이 포함됩니다.";
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
 }
 
-function clearMessages() {
-  errorEl.hidden = true;
-  errorEl.textContent = "";
-  warningEl.hidden = true;
-  warningEl.textContent = "";
+const isMissing = (value) => value === null || value === undefined;
+const tone = (value) => (isMissing(value) || value === 0 ? "" : value > 0 ? "up" : "down");
+
+function signed(value, unit, digits = 2) {
+  if (isMissing(value)) return "-";
+  const text = value.toFixed(digits);
+  if (Number(text) === 0) return `${(0).toFixed(digits)}${unit}`;
+  return `${value > 0 ? "+" : ""}${text}${unit}`;
 }
 
-function sourceLabel(source, fromCache) {
-  const base = source === "manual" ? "수동 파일" : "운용사 공시";
-  return fromCache ? `${base} · 오늘 캐시` : base;
+const pct = (value) => signed(value, "%");
+const pp = (value) => signed(value, "%p");
+const weightText = (value) => (isMissing(value) ? "-" : `${(value * 100).toFixed(2)}%`);
+
+function setValue(id, value, format) {
+  const node = $(id);
+  node.textContent = format(value);
+  node.className = tone(value);
 }
 
-function formatReturn(row) {
-  if (row.return_pct === null || row.return_pct === undefined) return "-";
-  const sign = row.return_pct > 0 ? "+" : "";
-  return `${sign}${row.return_pct.toFixed(2)}%`;
+function td(text, numeric, value) {
+  return el("td", text, [numeric ? "num" : "", tone(value)].join(" ").trim());
+}
+
+function renderTable() {
+  const { key, dir } = sort;
+  const sorted = [...rows].sort((a, b) => {
+    const x = a[key];
+    const y = b[key];
+    // 값이 없는 행은 정렬 방향과 관계없이 아래에 둔다.
+    if (isMissing(x) || isMissing(y)) return isMissing(x) - isMissing(y);
+    const order = typeof x === "string" ? x.localeCompare(y) : x - y;
+    return order * dir;
+  });
+  const body = $("holdings-body");
+  body.replaceChildren(
+    ...sorted.map((row) => {
+      const tr = el("tr");
+      tr.append(
+        td(row.name),
+        td(row.ticker),
+        td(weightText(row.weight), true),
+        td(pct(row.return_pct), true, row.return_pct),
+        td(pp(row.contribution_pp), true, row.contribution_pp),
+        td(row.sector || "-"),
+      );
+      return tr;
+    }),
+  );
+  for (const th of $("head-row").children) {
+    const active = th.dataset.key === key;
+    th.setAttribute("aria-sort", active ? (dir > 0 ? "ascending" : "descending") : "none");
+  }
+}
+
+function barRow(row, max) {
+  const line = el("div", undefined, "bar-row");
+  const track = el("div", undefined, "track");
+  const bar = el("span", undefined, `bar ${tone(row.contribution_pp)}`);
+  bar.style.width = `${(Math.abs(row.contribution_pp) / max) * 50}%`;
+  track.append(bar);
+  line.title = `${row.name} · 수익률 ${pct(row.return_pct)} · 비중 ${weightText(row.weight)}`;
+  line.append(
+    el("span", row.ticker, "bar-label"),
+    track,
+    el("span", pp(row.contribution_pp), `bar-value ${tone(row.contribution_pp)}`),
+  );
+  return line;
+}
+
+function renderBars(summary) {
+  const items = [...summary.top, ...[...summary.bottom].reverse()];
+  const max = Math.max(...items.map((r) => Math.abs(r.contribution_pp)), 0.001);
+  $("bars").replaceChildren(
+    ...(items.length ? items.map((row) => barRow(row, max)) : [el("p", "표시할 기여도가 없습니다.", "note")]),
+  );
+}
+
+function showWarning(messages) {
+  $("warning").hidden = !messages.length;
+  $("warning").textContent = messages.join(" ");
 }
 
 function renderPerformance(data) {
-  document.getElementById("summary-name").textContent = `${data.name} (${data.ticker})`;
-  document.getElementById("summary-asof").textContent = data.as_of || "-";
-  document.getElementById("summary-price-asof").textContent = data.price_as_of || "-";
-  document.getElementById("summary-count").textContent = String(data.count);
-  document.getElementById("summary-weight").textContent = `${data.weight_sum_pct.toFixed(2)}%`;
-  document.getElementById("summary-source").textContent = sourceLabel(data.source, data.from_cache);
-  summaryEl.hidden = false;
+  const summary = data.summary;
+  setValue("card-etf", summary.etf_return_pct, pct);
+  setValue("card-sum", summary.contribution_sum_pp, pp);
+  setValue("card-gap", summary.unexplained_pp, pp);
+  $("card-date").textContent = data.price_as_of || "-";
+  $("card-date-sub").textContent = `보유종목 ${data.as_of || "-"}`;
+  $("assumption").textContent = ASSUMPTION + (data.currency === "KRW" ? FX_NOTE : "");
+  renderBars(summary);
 
-  body.innerHTML = "";
-  for (const row of data.holdings) {
-    const tr = document.createElement("tr");
-    const values = [
-      row.name,
-      row.ticker,
-      `${(row.weight * 100).toFixed(2)}%`,
-      row.sector || "-",
-      formatReturn(row),
-    ];
-    values.forEach((value, index) => {
-      const td = document.createElement("td");
-      td.textContent = value;
-      if (index === 2 || index === 4) td.className = "num";
-      if (index === 4 && row.return_pct !== null && row.return_pct !== undefined) {
-        if (row.return_pct > 0) td.classList.add("up");
-        else if (row.return_pct < 0) td.classList.add("down");
-      }
-      tr.appendChild(td);
-    });
-    body.appendChild(tr);
-  }
-  tableWrap.hidden = false;
+  const source = data.source === "manual" ? "수동 파일" : "운용사 공시";
+  $("meta").textContent =
+    `${data.name} · ${data.count}종목 · 비중 합계 ${data.weight_sum_pct.toFixed(2)}% · ${source} · 열 제목을 누르면 정렬합니다.`;
 
-  const missing = data.missing_prices || [];
+  rows = data.holdings;
+  sort = { key: "contribution", dir: -1 };
+  renderTable();
+
+  const warnings = [];
   if (data.price_error) {
-    warningEl.hidden = false;
-    warningEl.textContent = `가격을 불러오지 못했습니다. 수익률은 -로 표시합니다. ${data.price_error}`;
-  } else if (missing.length) {
-    warningEl.hidden = false;
-    warningEl.textContent = `가격을 못 가져온 종목 ${missing.length}개는 수익률을 -로 표시했습니다.`;
+    warnings.push(`가격을 불러오지 못했습니다. 수익률과 기여도는 -로 표시합니다. ${data.price_error}`);
+  } else {
+    if (data.missing_prices.length) {
+      warnings.push(
+        `가격이 없는 종목 ${data.missing_prices.length}개는 -로 표시했고 기여도 합계에서 뺐습니다(기타 포함 비중 ${data.missing_weight_pct.toFixed(2)}%).`,
+      );
+    }
+    if (isMissing(summary.etf_return_pct)) warnings.push("ETF 가격을 못 가져와 실제 수익률을 표시하지 못했습니다.");
   }
-
-  const cacheNote = data.from_price_cache ? " 가격은 오늘 캐시를 사용했습니다." : "";
-  statusEl.textContent = `${data.period} 수익률입니다. 수정종가 기준이며, 비중 내림차순입니다.${cacheNote}`;
+  showWarning(warnings);
+  $("single-view").hidden = false;
 }
 
-async function loadEtfs() {
-  const response = await fetch("/api/etfs");
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.error || "ETF 목록을 불러오지 못했습니다.");
+function compareColumn(side, otherTicker) {
+  const panel = el("section", undefined, "panel");
+  panel.append(el("h2", `${side.name} (${side.ticker})`));
+
+  const stats = el("dl", undefined, "stats");
+  for (const [label, value, format] of [
+    ["ETF 실제 수익률", side.etf_return_pct, pct],
+    ["기여도 합계", side.contribution_sum_pp, pp],
+    ["설명 안 되는 차이", side.unexplained_pp, pp],
+  ]) {
+    stats.append(el("dt", label), el("dd", format(value), tone(value)));
   }
-  select.innerHTML = "";
-  for (const etf of data.etfs) {
-    const option = document.createElement("option");
-    option.value = etf.ticker;
-    option.textContent = `${etf.name} (${etf.ticker})`;
-    select.appendChild(option);
+  stats.append(el("dt", "데이터 기준일"), el("dd", side.price_as_of || "-"));
+  panel.append(stats);
+
+  for (const [title, items] of [["기여도 상위", side.top], ["기여도 하위", side.bottom]]) {
+    panel.append(el("h3", title));
+    const list = el("ol", undefined, "rank");
+    for (const row of items) {
+      const item = el("li");
+      const label = el("span", row.ticker, "rank-ticker");
+      if (row.only_here) label.append(el("em", `${side.ticker}에만`, "badge"));
+      item.append(
+        label,
+        el("span", pct(row.return_pct), tone(row.return_pct)),
+        el("strong", pp(row.contribution_pp), tone(row.contribution_pp)),
+      );
+      list.append(item);
+    }
+    if (!items.length) list.append(el("li", "해당 종목 없음"));
+    panel.append(list);
   }
+  return panel;
 }
 
-async function loadPerformance() {
+function renderComparison(data) {
+  const { a, b } = data;
+  $("compare-headline").textContent = isMissing(data.return_gap_pp)
+    ? "ETF 수익률을 비교할 수 없습니다."
+    : `${data.period} 수익률: ${a.ticker} ${pct(a.etf_return_pct)} · ${b.ticker} ${pct(b.etf_return_pct)} · 차이 ${pp(data.return_gap_pp)}`;
+
+  const head = el("tr");
+  head.append(
+    el("th", "티커"),
+    el("th", "수익률", "num"),
+    el("th", `${a.ticker} 비중`, "num"),
+    el("th", `${b.ticker} 비중`, "num"),
+    el("th", `${a.ticker} 기여도`, "num"),
+    el("th", `${b.ticker} 기여도`, "num"),
+    el("th", "차이", "num"),
+  );
+  $("gaps-head").replaceChildren(head);
+  $("gaps-body").replaceChildren(
+    ...data.gaps.map((gap) => {
+      const tr = el("tr");
+      const name = td(gap.ticker);
+      name.title = gap.name;
+      if (isMissing(gap.weight_a)) name.append(el("em", `${b.ticker}에만`, "badge"));
+      if (isMissing(gap.weight_b)) name.append(el("em", `${a.ticker}에만`, "badge"));
+      tr.append(
+        name,
+        td(pct(gap.return_pct), true, gap.return_pct),
+        td(weightText(gap.weight_a), true),
+        td(weightText(gap.weight_b), true),
+        td(pp(gap.contribution_a_pp), true, gap.contribution_a_pp),
+        td(pp(gap.contribution_b_pp), true, gap.contribution_b_pp),
+        td(pp(gap.gap_pp), true, gap.gap_pp),
+      );
+      return tr;
+    }),
+  );
+  $("compare-columns").replaceChildren(compareColumn(a, b.ticker), compareColumn(b, a.ticker));
+  const hasKrw = a.currency === "KRW" || b.currency === "KRW";
+  $("compare-assumption").textContent = ASSUMPTION + (hasKrw ? FX_NOTE : "");
+  showWarning(
+    [a, b].filter((s) => s.price_error).map((s) => `${s.ticker} 가격을 불러오지 못했습니다. ${s.price_error}`),
+  );
+  $("compare-view").hidden = false;
+}
+
+async function fetchJson(url, fallback) {
+  const response = await fetch(url);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || fallback);
+  return data;
+}
+
+async function reload() {
   const seq = ++requestSeq;
-  clearMessages();
-  statusEl.textContent = "보유종목과 가격을 불러오는 중입니다. 처음에는 시간이 걸릴 수 있습니다.";
-  tableWrap.hidden = true;
-  summaryEl.hidden = true;
-  const ticker = encodeURIComponent(select.value);
-  const period = encodeURIComponent(periodSelect.value);
-  const response = await fetch(`/api/performance/${ticker}?period=${period}`);
-  const data = await response.json();
-  if (seq !== requestSeq) return;
-  if (!response.ok) {
-    throw new Error(data.error || "수익률을 불러오지 못했습니다.");
+  const comparing = compareToggle.checked;
+  $("compare-field").hidden = !comparing;
+  $("etf-label").textContent = comparing ? "ETF (왼쪽)" : "ETF";
+  $("error").hidden = true;
+  $("warning").hidden = true;
+  $("single-view").hidden = true;
+  $("compare-view").hidden = true;
+
+  if (comparing && select.value === selectB.value) {
+    $("status").textContent = "서로 다른 ETF 두 개를 골라 주세요.";
+    return;
   }
-  renderPerformance(data);
+  $("status").textContent = "불러오는 중입니다. 처음에는 시간이 걸릴 수 있습니다.";
+  const period = encodeURIComponent(periodSelect.value);
+  const first = encodeURIComponent(select.value);
+  const url = comparing
+    ? `/api/compare?a=${first}&b=${encodeURIComponent(selectB.value)}&period=${period}`
+    : `/api/performance/${first}?period=${period}`;
+  try {
+    const data = await fetchJson(url, "데이터를 불러오지 못했습니다.");
+    if (seq !== requestSeq) return;
+    $("status").textContent = "";
+    (comparing ? renderComparison : renderPerformance)(data);
+  } catch (error) {
+    if (seq !== requestSeq) return;
+    $("status").textContent = "";
+    $("error").textContent = error.message;
+    $("error").hidden = false;
+  }
 }
 
-function reload() {
-  loadPerformance().catch((error) => {
-    statusEl.textContent = "";
-    showError(error.message);
-  });
+$("head-row").addEventListener("click", (event) => {
+  const th = event.target.closest("th");
+  if (!th) return;
+  const key = th.dataset.key;
+  const textColumn = ["name", "ticker", "sector"].includes(key);
+  sort = sort.key === key ? { key, dir: -sort.dir } : { key, dir: textColumn ? 1 : -1 };
+  renderTable();
+});
+
+for (const control of [select, selectB, periodSelect, compareToggle]) {
+  control.addEventListener("change", reload);
 }
 
-select.addEventListener("change", reload);
-periodSelect.addEventListener("change", reload);
-
-loadEtfs()
-  .then(loadPerformance)
+fetchJson("/api/etfs", "ETF 목록을 불러오지 못했습니다.")
+  .then(({ etfs }) => {
+    for (const target of [select, selectB]) {
+      target.replaceChildren(...etfs.map((etf) => new Option(`${etf.name} (${etf.ticker})`, etf.ticker)));
+    }
+    if (etfs.length > 1) selectB.value = etfs[1].ticker;
+    return reload();
+  })
   .catch((error) => {
-    statusEl.textContent = "";
-    showError(error.message);
+    $("error").textContent = error.message;
+    $("error").hidden = false;
   });

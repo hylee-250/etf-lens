@@ -69,27 +69,6 @@ select {
 
 #etf-select { min-width: 240px; }
 
-.summary {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin: 8px 0 16px;
-}
-
-.summary div {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 12px;
-}
-
-.label {
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
-  margin-bottom: 4px;
-}
-
 .status, .error, .warning {
   margin: 12px 0;
 }
@@ -137,10 +116,128 @@ footer {
   font-size: 13px;
 }
 
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.cards div, .panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.cards strong { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.cards small, .note, .meta { color: var(--muted); font-size: 12px; }
+.note { margin: 6px 0 14px; }
+.panel { margin-bottom: 14px; min-width: 0; }
+.headline { font-size: 17px; font-weight: 700; }
+
+h2 { margin: 0 0 10px; font-size: 16px; }
+h3 { margin: 14px 0 4px; font-size: 13px; color: var(--muted); }
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 80px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 13px;
+}
+
+.track { position: relative; height: 16px; }
+
+.track::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  border-left: 1px solid var(--muted);
+}
+
+.bar { position: absolute; top: 0; bottom: 0; }
+.bar.up { left: 50%; background: #1b7a3a; }
+.bar.down { right: 50%; background: #b42318; }
+.bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+
+th button {
+  all: unset;
+  cursor: pointer;
+  display: block;
+  width: 100%;
+}
+
+th button:focus-visible { outline: 2px solid var(--accent); }
+th[aria-sort="ascending"] button::after { content: " ▲"; }
+th[aria-sort="descending"] button::after { content: " ▼"; }
+
+.compact { min-width: 620px; font-size: 13px; }
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.stats dt { color: var(--muted); }
+.stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+.rank { list-style: none; margin: 0; padding: 0; }
+
+.rank li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 76px;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  text-align: right;
+}
+
+.rank li > :first-child { text-align: left; }
+
+.badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #efe3c4;
+  color: #5c4200;
+  font-size: 11px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
 @media (max-width: 760px) {
   .topbar { flex-direction: column; align-items: stretch; }
   .controls { flex-direction: column; align-items: stretch; }
   select, #etf-select { min-width: 0; width: 100%; }
-  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .columns { grid-template-columns: minmax(0, 1fr); }
   h1 { font-size: 24px; }
 }
+
+/* display를 지정한 요소(.field 등)도 hidden이면 숨긴다. */
+[hidden] { display: none !important; }
+h1 { white-space: nowrap; }
