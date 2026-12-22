@@ -1,4 +1,4 @@
-"""기여도 계산. 비중은 현재 보유종목 파일 기준으로 근사한다."""
+"""기여도 계산. 기간 시작 비중은 현재 비중과 기간 수익률로 거꾸로 추정한다."""
 
 from __future__ import annotations
 
@@ -20,6 +20,16 @@ DIFF_N = 10
 def _pp(value: float | None) -> float | None:
     """비율을 화면용 퍼센트 값(소수 셋째 자리)으로 바꾼다."""
     return None if value is None else round(value * 100, 3)
+
+
+def estimate_start_weights(weights: dict[str, float], returns: dict[str, float]) -> dict[str, float]:
+    """현재 비중을 (1+수익률)로 나눠 기간 시작 비중을 추정한다. 비중 합계는 유지한다."""
+    raw = {ticker: weights[ticker] / (1 + value) for ticker, value in returns.items()}
+    raw_total = sum(raw.values())
+    if not raw_total:
+        return {}
+    scale = sum(weights[ticker] for ticker in returns) / raw_total
+    return {ticker: value * scale for ticker, value in raw.items()}
 
 
 def build_performance(ticker: str, period: str) -> dict:
@@ -48,6 +58,15 @@ def build_performance(ticker: str, period: str) -> dict:
             etf_series = prices.loc[prices.index <= pd.Timestamp(price_as_of), price_ticker]
             etf_return = series_return(etf_series, period_key)
 
+    returns = {}
+    for symbol in stocks:
+        if symbol in prices.columns:
+            value = series_return(prices[symbol], period_key)
+            if value is not None:
+                returns[symbol] = value
+    weights = {r["ticker"]: r["weight"] for r in holdings["holdings"]}
+    start_weights = estimate_start_weights(weights, returns)
+
     rows = []
     missing = []
     missing_weight = 0.0
@@ -55,10 +74,9 @@ def build_performance(ticker: str, period: str) -> dict:
     priced = 0
     for row in holdings["holdings"]:
         symbol = row["ticker"]
-        value = None
-        if symbol != OTHER_TICKER and symbol in prices.columns:
-            value = series_return(prices[symbol], period_key)
-        contribution = None if value is None else row["weight"] * value
+        value = returns.get(symbol)
+        start_weight = start_weights.get(symbol)
+        contribution = None if start_weight is None else start_weight * value
         if contribution is None:
             missing_weight += row["weight"]
             if symbol != OTHER_TICKER:
@@ -69,6 +87,7 @@ def build_performance(ticker: str, period: str) -> dict:
         rows.append(
             {
                 **row,
+                "start_weight": start_weight,
                 "return": value,
                 "return_pct": None if value is None else round(value * 100, 2),
                 "contribution": contribution,
@@ -150,8 +169,8 @@ def contribution_gaps(a: dict, b: dict, limit: int = DIFF_N) -> list[dict]:
                 "ticker": ticker,
                 "name": base["name"],
                 "return_pct": base["return_pct"],
-                "weight_a": row_a["weight"] if row_a else None,
-                "weight_b": row_b["weight"] if row_b else None,
+                "weight_a": row_a["start_weight"] if row_a else None,
+                "weight_b": row_b["start_weight"] if row_b else None,
                 "contribution_a_pp": _pp(value_a) if row_a else None,
                 "contribution_b_pp": _pp(value_b) if row_b else None,
                 "gap_pp": _pp(value_a - value_b),

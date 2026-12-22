@@ -58,6 +58,15 @@
         <div id="bars" class="bars"></div>
       </section>
 
+      <section class="panel">
+        <div class="summary-head">
+          <h2>원인 요약</h2>
+          <button type="button" id="summary-button" class="primary">원인 요약</button>
+        </div>
+        <p class="note">기여도 상위·하위 3개 종목의 Yahoo Finance 뉴스 헤드라인만 근거로 Claude가 요약합니다. Yahoo는 최근 뉴스만 주므로 긴 기간은 원인이 빠질 수 있습니다.</p>
+        <div id="summary-area" aria-live="polite"></div>
+      </section>
+
       <p class="meta" id="meta"></p>
       <div class="table-wrap">
         <table>
@@ -65,7 +74,8 @@
             <tr id="head-row">
               <th data-key="name"><button type="button">종목명</button></th>
               <th data-key="ticker"><button type="button">티커</button></th>
-              <th data-key="weight" class="num"><button type="button">비중</button></th>
+              <th data-key="weight" class="num"><button type="button">현재 비중</button></th>
+              <th data-key="start_weight" class="num"><button type="button">시작 비중(추정)</button></th>
               <th data-key="return_pct" class="num"><button type="button">수익률</button></th>
               <th data-key="contribution" class="num"><button type="button">기여도</button></th>
               <th data-key="sector"><button type="button">섹터</button></th>

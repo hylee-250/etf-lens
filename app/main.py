@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from app.attribution import build_comparison, build_performance
 from app.holdings import HoldingsError, get_holdings, list_etfs
 from app.prices import PriceError
+from app.summarize import SummaryError, summarize
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = ROOT / "static"
@@ -31,6 +33,12 @@ async def price_error_handler(_request, exc: PriceError):
     """가격·기간 오류를 JSON 메시지와 함께 반환한다."""
     status = 400 if "지원하지 않는 기간" in str(exc) else 502
     return JSONResponse(status_code=status, content={"error": str(exc)})
+
+
+@app.exception_handler(SummaryError)
+def summary_error_handler(_request: Request, exc: SummaryError):
+    """요약 오류를 JSON으로 반환한다."""
+    return JSONResponse({"error": str(exc)}, status_code=exc.status)
 
 
 @app.get("/")
@@ -61,3 +69,19 @@ def api_performance(ticker: str, period: str = "1M"):
 def api_compare(a: str, b: str, period: str = "1M"):
     """두 ETF의 같은 기간 기여도를 비교한다."""
     return build_comparison(a, b, period)
+
+
+class SummaryRequest(BaseModel):
+    """원인 요약 요청 본문."""
+
+    ticker: str
+    period: str = "1M"
+
+
+@app.post("/api/summary")
+def api_summary(body: SummaryRequest, request: Request):
+    """기여도 상위·하위 종목의 원인 요약을 반환한다."""
+    # 다른 사이트가 사용자의 브라우저로 유료 API를 호출하지 못하게 막는다.
+    if request.headers.get("sec-fetch-site") not in (None, "same-origin", "none"):
+        return JSONResponse({"error": "허용되지 않는 요청입니다."}, status_code=403)
+    return summarize(body.ticker, body.period)

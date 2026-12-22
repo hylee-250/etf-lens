@@ -9,7 +9,7 @@ let rows = [];
 let sort = { key: "contribution", dir: -1 };
 
 const ASSUMPTION =
-  "비중은 현재 보유종목 파일 기준의 근사값이며, 기간 중 비중 변화와 리밸런싱은 반영하지 않습니다. 수익률은 수정종가 기준입니다.";
+  "기간 시작 비중은 현재 보유종목 비중과 기간 수익률로 거꾸로 추정한 값입니다. 리밸런싱과 종목 교체는 반영하지 않습니다. 수익률은 수정종가 기준입니다.";
 const FX_NOTE =
   " 원화 ETF는 종목 수익률을 달러로, ETF 수익률을 원화로 계산하므로 차이에 환율(과 한·미 거래 시차)이 포함됩니다.";
 
@@ -62,6 +62,7 @@ function renderTable() {
         td(row.name),
         td(row.ticker),
         td(weightText(row.weight), true),
+        td(weightText(row.start_weight), true),
         td(pct(row.return_pct), true, row.return_pct),
         td(pp(row.contribution_pp), true, row.contribution_pp),
         td(row.sector || "-"),
@@ -112,6 +113,7 @@ function renderPerformance(data) {
   $("card-date-sub").textContent = `보유종목 ${data.as_of || "-"}`;
   $("assumption").textContent = ASSUMPTION + (data.currency === "KRW" ? FX_NOTE : "");
   renderBars(summary);
+  resetSummary();
 
   const source = data.source === "manual" ? "수동 파일" : "운용사 공시";
   $("meta").textContent =
@@ -181,8 +183,8 @@ function renderComparison(data) {
   head.append(
     el("th", "티커"),
     el("th", "수익률", "num"),
-    el("th", `${a.ticker} 비중`, "num"),
-    el("th", `${b.ticker} 비중`, "num"),
+    el("th", `${a.ticker} 시작 비중`, "num"),
+    el("th", `${b.ticker} 시작 비중`, "num"),
     el("th", `${a.ticker} 기여도`, "num"),
     el("th", `${b.ticker} 기여도`, "num"),
     el("th", "차이", "num"),
@@ -216,11 +218,55 @@ function renderComparison(data) {
   $("compare-view").hidden = false;
 }
 
-async function fetchJson(url, fallback) {
-  const response = await fetch(url);
+async function fetchJson(url, fallback, options) {
+  const response = await fetch(url, options);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || fallback);
   return data;
+}
+
+function resetSummary() {
+  $("summary-area").replaceChildren();
+  $("summary-button").disabled = false;
+}
+
+function renderSummary(data) {
+  const list = el("ul", undefined, "causes");
+  for (const item of data.items) {
+    const line = el("li");
+    const head = el("div", undefined, "cause-head");
+    head.append(el("strong", item.ticker), el("span", pp(item.contribution_pp), tone(item.contribution_pp)));
+    line.append(head, el("p", item.cause));
+    if (item.headline_used) {
+      line.append(el("p", `근거 헤드라인: ${item.headline_used} (${item.headline_date})`, "note"));
+    }
+    list.append(line);
+  }
+  const nodes = [el("p", data.overview, "headline"), list];
+  if (data.news_failed.length) {
+    nodes.push(el("p", `뉴스를 가져오지 못한 종목: ${data.news_failed.join(", ")}`, "note"));
+  }
+  $("summary-area").replaceChildren(...nodes);
+}
+
+async function loadSummary() {
+  const seq = requestSeq;
+  const button = $("summary-button");
+  button.disabled = true;
+  $("summary-area").replaceChildren(el("p", "뉴스를 모아 요약하는 중입니다.", "note"));
+  try {
+    const data = await fetchJson("/api/summary", "요약을 만들지 못했습니다.", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ticker: select.value, period: periodSelect.value }),
+    });
+    if (seq !== requestSeq) return;
+    renderSummary(data);
+  } catch (error) {
+    if (seq !== requestSeq) return;
+    $("summary-area").replaceChildren(el("p", error.message, "error"));
+  }
+  button.disabled = false;
 }
 
 async function reload() {
@@ -264,6 +310,8 @@ $("head-row").addEventListener("click", (event) => {
   sort = sort.key === key ? { key, dir: -sort.dir } : { key, dir: textColumn ? 1 : -1 };
   renderTable();
 });
+
+$("summary-button").addEventListener("click", loadSummary);
 
 for (const control of [select, selectB, periodSelect, compareToggle]) {
   control.addEventListener("change", reload);
