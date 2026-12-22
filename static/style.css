@@ -271,3 +271,5 @@ h1 { white-space: nowrap; }
 .tag { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
 .tag.good { background: #dff0e3; color: #14602c; }
 .tag.bad { background: #fbe3e0; color: #93190f; }
+
+.source a { display: block; min-height: 44px; color: inherit; text-decoration: underline; }

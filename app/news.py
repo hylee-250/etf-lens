@@ -60,6 +60,12 @@ def is_factual(title: str, year: int) -> bool:
     return all(int(found) <= year for found in FUTURE_YEAR.findall(title))
 
 
+def web_url(value: str | None) -> str:
+    """화면에서 링크로 열어도 되는 http(s) 주소만 남긴다."""
+    text = (value or "").strip()
+    return text if text.startswith(("https://", "http://")) else ""
+
+
 def yahoo_headlines(ticker: str, since: date, until: date, keep) -> list[dict]:
     """Yahoo Finance의 최근 뉴스 중 기간 안의 것을 반환한다."""
     found = []
@@ -68,7 +74,10 @@ def yahoo_headlines(ticker: str, since: date, until: date, keep) -> list[dict]:
         title = (content.get("title") or "").strip()
         published = (content.get("pubDate") or "")[:10]
         if title and since.isoformat() <= published <= until.isoformat() and keep(title):
-            found.append({"title": title, "date": published, "source": "Yahoo Finance"})
+            link = content.get("canonicalUrl") or content.get("clickThroughUrl") or {}
+            found.append(
+                {"title": title, "date": published, "source": "Yahoo Finance", "url": web_url(link.get("url"))}
+            )
     return found[:PER_SOURCE]
 
 
@@ -88,7 +97,14 @@ def google_headlines(query: str, since: date, until: date, keep) -> list[dict]:
         except (TypeError, ValueError):
             continue
         if since <= published <= until and keep(title):
-            found.append({"title": title, "date": published.isoformat(), "source": "Google 뉴스"})
+            found.append(
+                {
+                    "title": title,
+                    "date": published.isoformat(),
+                    "source": "Google 뉴스",
+                    "url": web_url(item.findtext("link")),
+                }
+            )
         if len(found) == PER_SOURCE:
             break
     return found

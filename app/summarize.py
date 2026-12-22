@@ -159,6 +159,7 @@ def pick_note(reply: object, headlines: list[dict], company: str = "") -> dict |
         "headline": headline["title"],
         "date": headline["date"],
         "source": headline["source"],
+        "url": headline.get("url", ""),
     }
 
 

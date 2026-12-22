@@ -59,6 +59,21 @@ function renderBars(summary) {
   $("bars").replaceChildren(...(nodes.length ? nodes : [el("p", "표시할 기여도가 없습니다.", "muted")]));
 }
 
+function sourceLine(news) {
+  const line = el("p", undefined, "source");
+  const text = `${news.headline} (${news.source}, ${news.date})`;
+  if (!/^https?:\/\//.test(news.url || "")) {
+    line.textContent = text;
+    return line;
+  }
+  const link = el("a", `${text} ↗`);
+  link.href = news.url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  line.append(link);
+  return line;
+}
+
 function toneNodes(entry) {
   const nodes = [];
   for (const [key, label] of [["good", "호재"], ["bad", "악재"]]) {
@@ -66,7 +81,7 @@ function toneNodes(entry) {
     if (!note) continue;
     const line = el("p");
     line.append(el("span", label, `tag ${key}`), note.note);
-    nodes.push(line, el("p", `${note.headline} (${note.source}, ${note.date})`, "source"));
+    nodes.push(line, sourceLine(note));
   }
   return nodes.length ? nodes : [el("p", "확인된 뉴스 없음", "muted")];
 }

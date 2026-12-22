@@ -247,6 +247,21 @@ function resetSummary() {
 
 const TONES = [["good", "호재"], ["bad", "악재"]];
 
+function sourceLine(news) {
+  const line = el("p", undefined, "source");
+  const text = `${news.headline} (${news.source}, ${news.date})`;
+  if (!/^https?:\/\//.test(news.url || "")) {
+    line.textContent = text;
+    return line;
+  }
+  const link = el("a", `${text} ↗`);
+  link.href = news.url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  line.append(link);
+  return line;
+}
+
 function toneList(entry) {
   const found = TONES.filter(([key]) => entry[key]);
   if (!found.length) return [el("p", "확인된 뉴스 없음", "no-news")];
@@ -255,7 +270,7 @@ function toneList(entry) {
     const block = el("div", undefined, "news");
     const line = el("p");
     line.append(el("span", label, `tag ${key}`), news.note);
-    block.append(line, el("p", `${news.headline} (${news.source}, ${news.date})`, "source"));
+    block.append(line, sourceLine(news));
     return block;
   });
 }

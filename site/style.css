@@ -126,3 +126,5 @@ h3 { font-size: 16px; margin: 0 0 4px; }
 .tag { display: inline-block; margin-right: 8px; padding: 0 8px; border: 1px solid currentColor; border-radius: 999px; font-weight: 700; }
 .tag.good { color: var(--up); }
 .tag.bad { color: var(--down); }
+
+.source a { display: block; min-height: 44px; color: inherit; text-decoration: underline; }
