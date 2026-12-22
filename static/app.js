@@ -238,13 +238,13 @@ function renderSummary(data) {
     head.append(el("strong", item.ticker), el("span", pp(item.contribution_pp), tone(item.contribution_pp)));
     line.append(head, el("p", item.cause));
     if (item.headline_used) {
-      line.append(el("p", `근거 헤드라인: ${item.headline_used} (${item.headline_date})`, "note"));
+      line.append(el("p", `근거 헤드라인: ${item.headline_used} (${item.headline_source}, ${item.headline_date})`, "note"));
     }
     list.append(line);
   }
   const nodes = [el("p", data.overview, "headline"), list];
   if (data.news_failed.length) {
-    nodes.push(el("p", `뉴스를 가져오지 못한 종목: ${data.news_failed.join(", ")}`, "note"));
+    nodes.push(el("p", `일부 뉴스 출처를 가져오지 못한 종목: ${data.news_failed.join(", ")}`, "note"));
   }
   $("summary-area").replaceChildren(...nodes);
 }

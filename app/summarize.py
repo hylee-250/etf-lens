@@ -8,16 +8,15 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 import pandas as pd
-import yfinance as yf
 from dotenv import load_dotenv
 
 from app.attribution import build_performance
 from app.cache import DATA_DIR
+from app.news import fetch_headlines
 from app.prices import period_start_date
 
 NO_NEWS = "확인된 뉴스 없음"
 MOVERS = 3
-MAX_HEADLINES = 8
 SUMMARY_DIR = DATA_DIR / "cache" / "summaries"
 
 SYSTEM_PROMPT = """당신은 ETF 수익률 설명을 돕는 분석 보조입니다. 아래 데이터만 근거로 한국어로 짧게 요약하세요.
@@ -49,22 +48,6 @@ def load_settings() -> tuple[str, str]:
     return key, model
 
 
-def fetch_headlines(ticker: str, since: str, until: str) -> list[dict] | None:
-    """since~until(YYYY-MM-DD) 사이의 헤드라인을 반환한다. 조회 실패는 None."""
-    try:
-        news = yf.Ticker(ticker).news or []
-    except Exception:
-        return None
-    found = []
-    for entry in news:
-        content = entry.get("content") or {}
-        title = (content.get("title") or "").strip()
-        date = (content.get("pubDate") or "")[:10]
-        if title and since <= date <= until:
-            found.append({"title": title, "date": date})
-    return found[:MAX_HEADLINES]
-
-
 def collect_movers(performance: dict) -> list[dict]:
     """기여도 상위·하위 종목에 헤드라인을 붙인다."""
     summary = performance["summary"]
@@ -75,18 +58,21 @@ def collect_movers(performance: dict) -> list[dict]:
     else:
         start = period_start_date(performance["period"], end)
     # 마감 뒤 기사는 UTC로 다음 날짜가 될 수 있다.
-    since, until = start.isoformat(), (end + timedelta(days=1)).isoformat()
+    until = end + timedelta(days=1)
     with ThreadPoolExecutor(max_workers=MOVERS * 2) as pool:
-        headlines = list(pool.map(lambda row: fetch_headlines(row["ticker"], since, until), movers))
+        news = list(
+            pool.map(lambda row: fetch_headlines(row["ticker"], row["name"], start, until), movers)
+        )
     return [
         {
             "ticker": row["ticker"],
+            "name": row["name"],
             "return_pct": row["return_pct"],
             "contribution_pp": row["contribution_pp"],
-            "headlines": found or [],
-            "news_failed": found is None,
+            "headlines": found,
+            "news_failed": failed,
         }
-        for row, found in zip(movers, headlines)
+        for row, (found, failed) in zip(movers, news)
     ]
 
 
@@ -119,10 +105,10 @@ def parse_reply(text: str, movers: list[dict]) -> dict:
     items = []
     for mover in movers:
         reply = replies.get(mover["ticker"], {})
-        dates = {h["title"]: h["date"] for h in mover["headlines"]}
+        known = {h["title"]: h for h in mover["headlines"]}
         headline = str(reply.get("headline_used") or "").strip()
         cause = str(reply.get("cause") or "").strip()
-        if headline not in dates or not cause:
+        if headline not in known or not cause:
             headline, cause = "", NO_NEWS
         items.append(
             {
@@ -131,7 +117,8 @@ def parse_reply(text: str, movers: list[dict]) -> dict:
                 "contribution_pp": mover["contribution_pp"],
                 "cause": cause,
                 "headline_used": headline,
-                "headline_date": dates.get(headline, ""),
+                "headline_date": known.get(headline, {}).get("date", ""),
+                "headline_source": known.get(headline, {}).get("source", ""),
             }
         )
     return {"overview": overview, "items": items}
@@ -158,6 +145,7 @@ def summarize(ticker: str, period: str) -> dict:
         "stocks": [
             {
                 "ticker": m["ticker"],
+                "name": m["name"],
                 "return_pct": m["return_pct"],
                 "contribution_pp": m["contribution_pp"],
                 "headlines": [h["title"] for h in m["headlines"]],
