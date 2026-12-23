@@ -133,7 +133,8 @@ function renderPerformance(data) {
     `${data.name} · ${data.count}종목 · 비중 합계 ${data.weight_sum_pct.toFixed(2)}% · ${source} · 열 제목을 누르면 정렬합니다.`;
 
   rows = data.holdings;
-  sort = { key: "contribution", dir: -1 };
+  // 기간에 내렸으면 많이 끌어내린 종목이 위에 오게 한다.
+  sort = { key: "contribution", dir: summary.contribution_sum_pp < 0 ? 1 : -1 };
   renderTable();
 
   const warnings = [];

@@ -109,8 +109,20 @@ function renderSummary(data) {
   }
 }
 
+/* 기간에 내렸으면 많이 끌어내린 종목부터, 올랐으면 많이 끌어올린 종목부터 보여 준다. */
+function byImpact(items) {
+  const dir = items.reduce((sum, r) => sum + (r.contribution_pp || 0), 0) < 0 ? 1 : -1;
+  return [...items].sort((a, b) => {
+    const x = a.contribution_pp;
+    const y = b.contribution_pp;
+    if (isMissing(x) || isMissing(y)) return isMissing(x) - isMissing(y);
+    return (x - y) * dir;
+  });
+}
+
 function renderList() {
-  const visible = expanded ? rows : rows.slice(0, FIRST_COUNT);
+  const sorted = byImpact(rows);
+  const visible = expanded ? sorted : sorted.slice(0, FIRST_COUNT);
   $("list").replaceChildren(
     ...visible.map((row) => {
       const item = el("li");
@@ -118,8 +130,8 @@ function renderList() {
       name.append(el("div", row.ticker, "muted"));
       const numbers = el("div", undefined, "num");
       numbers.append(
-        el("span", pct(row.return_pct), tone(row.return_pct)),
-        el("strong", pp(row.contribution_pp), tone(row.contribution_pp)),
+        el("span", `주가 ${pct(row.return_pct)}`, tone(row.return_pct)),
+        el("strong", `영향 ${pp(row.contribution_pp)}`, tone(row.contribution_pp)),
       );
       item.append(name, numbers);
       return item;
