@@ -3,16 +3,21 @@
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
+import logging
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import yfinance as yf
+from yfinance.data import YfData
 
 from app.cache import DATA_DIR, today_seoul
 
 PRICE_CACHE_DIR = DATA_DIR / "cache" / "prices"
 PERIODS = ("1D", "1W", "1M", "3M", "YTD", "1Y")
 OTHER_TICKER = "OTHER"
+QUOTE_URL = "https://query1.finance.yahoo.com/v7/finance/quote"
+QUOTE_BATCH = 200
 
 
 class PriceError(Exception):
@@ -92,7 +97,43 @@ def download_adj_close(tickers: list[str]) -> pd.DataFrame:
     closes = _extract_close(raw, tickers)
     closes.index = _naive_dates(closes.index)
     closes = closes.sort_index()
-    return closes
+    return fill_closing_quotes(closes)
+
+
+def fetch_quotes(tickers: list[str]) -> list[dict]:
+    """여러 종목의 현재 시세를 묶어서 받는다."""
+    quotes = []
+    for start in range(0, len(tickers), QUOTE_BATCH):
+        symbols = ",".join(tickers[start : start + QUOTE_BATCH])
+        payload = YfData().get_raw_json(QUOTE_URL, params={"symbols": symbols})
+        quotes += payload["quoteResponse"]["result"]
+    return quotes
+
+
+def fill_closing_quotes(closes: pd.DataFrame) -> pd.DataFrame:
+    """일별 종가가 아직 비어 있는 마지막 거래일은 장 마감 시세로 채운다."""
+    # Yahoo는 장이 끝난 뒤에도 몇 시간 동안 일별 종가를 비워 둘 때가 있다.
+    recent = closes.tail(2)
+    waiting = [ticker for ticker in closes.columns if recent[ticker].isna().any()]
+    if not waiting:
+        return closes
+    try:
+        quotes = fetch_quotes(waiting)
+    except Exception as exc:
+        logging.warning("마감 시세 요청 실패: %s", exc)
+        return closes
+    for quote in quotes:
+        ticker, price = quote.get("symbol"), quote.get("regularMarketPrice")
+        traded_at, zone = quote.get("regularMarketTime"), quote.get("exchangeTimezoneName")
+        if ticker not in closes.columns or not (price and traded_at and zone):
+            continue
+        if quote.get("marketState") == "REGULAR":
+            continue
+        day = pd.Timestamp(datetime.fromtimestamp(traded_at, ZoneInfo(zone)).date())
+        last = closes[ticker].last_valid_index()
+        if last is None or day > last:
+            closes.loc[day, ticker] = price
+    return closes.sort_index()
 
 
 def _extract_close(raw: pd.DataFrame, tickers: list[str]) -> pd.DataFrame:

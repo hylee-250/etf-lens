@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import yfinance as yf
 
 from app.cache import DATA_DIR, today_seoul
 from app.holdings import ETF_REGISTRY, OTHER_TICKER, get_holdings, load_ssga, normalize_ticker
+from app.prices import download_adj_close
 
 SECTOR_CACHE = DATA_DIR / "cache" / "sectors.json"
 FX_CACHE = DATA_DIR / "cache" / "fx.json"
@@ -19,6 +21,7 @@ PRICE_CACHE = DATA_DIR / "cache" / "etf_prices.json"
 PRICE_CACHE_SECONDS = 3600
 # 통화별로 그날 종가가 확정됐다고 보는 현지 시각.
 CLOSE_TIMES = {"KRW": time(16, 0), "USD": time(16, 30)}
+MARKET_ZONES = {"KRW": ZoneInfo("Asia/Seoul"), "USD": ZoneInfo("America/New_York")}
 
 # State Street의 업종별 ETF는 S&P 500을 GICS 섹터대로 나눈 것이다.
 SECTOR_ETFS = {
@@ -131,7 +134,7 @@ def usd_krw() -> dict:
 
 def _last_close(closes: pd.Series, currency: str) -> pd.Series:
     """장중이라 아직 확정되지 않은 오늘 값을 뺀다."""
-    now = datetime.now(closes.index.tz)
+    now = datetime.now(MARKET_ZONES[currency])
     if closes.index[-1].date() == now.date() and now.time() < CLOSE_TIMES[currency]:
         closes = closes.iloc[:-1]
     return closes
@@ -144,10 +147,13 @@ def etf_prices() -> dict:
     if now - cache.get("fetched_at", 0) < PRICE_CACHE_SECONDS:
         return cache["prices"]
     prices = {}
+    try:
+        frame = download_adj_close([etf["price_ticker"] for etf in ETF_REGISTRY.values()])
+    except Exception:
+        return prices
     for key, etf in ETF_REGISTRY.items():
         try:
-            history = yf.Ticker(etf["price_ticker"]).history(period="10d", auto_adjust=False)
-            closes = _last_close(history["Close"].dropna(), etf["currency"])
+            closes = _last_close(frame[etf["price_ticker"]].dropna(), etf["currency"])
             prices[key] = {
                 "price": round(float(closes.iloc[-1]), 2),
                 "currency": etf["currency"],
